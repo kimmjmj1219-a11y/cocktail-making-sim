@@ -678,8 +678,23 @@
 
   /* ---------- 랭킹 (공유 저장소) ----------
    * ranking/<viewer id> 문서 하나 = 그 사람의 최고 기록. 모두 읽고, 각자 자기 문서만 씀 */
-  const ON = { db: null, user: null, myId: null, canPost: null, board: [], state: 'loading' };
+  const ON = { db: null, user: null, myId: null, canPost: null, board: [], state: 'loading', sb: null, loadedAt: 0 };
+  /* GitHub(단독 실행) 버전: Supabase 순위표 (src/online-supabase.js가 있을 때만) */
+  async function initSupabase() {
+    ON.sb = window.BAR_ONLINE;
+    try { const r = await ON.sb.init(); ON.myId = r.myId; ON.canPost = r.canPost; } catch (e) { ON.state = 'error'; refreshBoard(); return; }
+    await loadBoard();
+  }
+  async function loadBoard() {
+    if (!ON.sb) return;
+    try {
+      ON.board = (await ON.sb.top(50)).map((x) => ({ id: x.id, name: String(x.name || '').slice(0, 16), score: Number(x.score) || 0, rank: String(x.rank || '').slice(0, 8), at: String(x.at || '') }));
+      ON.state = 'ok'; ON.loadedAt = Date.now();
+    } catch (e) { ON.state = 'error'; }
+    refreshBoard();
+  }
   async function initOnline() {
+    if (window.BAR_ONLINE) return initSupabase();
     const use = (n) => (window.claude && window.claude.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null));
     [ON.user, ON.db] = await Promise.all([use('user'), use('db')]);
     if (ON.user) {
@@ -698,7 +713,7 @@
   function refreshBoard() { const el = $('#board'); if (el) el.innerHTML = boardHTML(); }
   function boardHTML() {
     if (ON.state === 'off') return '<p class="muted">순위표는 claude.ai에 로그인한 상태로 열었을 때 볼 수 있어요. 랭킹 도전은 지금도 할 수 있습니다.</p>';
-    if (ON.state === 'error') return '<p class="muted">순위표를 불러오지 못했어요. 페이지를 다시 열어 주세요.</p>';
+    if (ON.state === 'error') return `<p class="muted">순위표를 불러오지 못했어요. ${ON.sb ? '<button class="link" data-act="boardReload" type="button">다시 불러오기</button>' : '페이지를 다시 열어 주세요.'}</p>`;
     if (ON.state === 'loading') return '<p class="muted">순위표를 불러오는 중…</p>';
     const note = ON.state === 'slow' ? '<p class="muted">순위표 서버에 아직 연결되지 않았어요.</p>' : '';
     if (!ON.board.length) return note + '<p class="muted">아직 올라온 기록이 없어요. 첫 기록의 주인공이 되어 보세요.</p>';
@@ -707,7 +722,8 @@
       + `<b>${r.score}</b></div>`).join('');
   }
   function postBlockHTML() {
-    if (!ON.db || !ON.myId) return '<p class="muted">기록을 올리려면 claude.ai에 로그인한 상태로 이 페이지를 열어야 해요.</p>';
+    if (ON.sb && !ON.myId) return '<p class="muted">지금은 순위표 서버에 연결되지 않아 기록을 올릴 수 없어요. 내 최고 기록은 이 기기에 저장됐어요.</p>';
+    if (!ON.sb && (!ON.db || !ON.myId)) return '<p class="muted">기록을 올리려면 claude.ai에 로그인한 상태로 이 페이지를 열어야 해요.</p>';
     if (ON.canPost === false) return '<p class="muted">이 링크로는 순위표를 볼 수만 있고 기록을 올릴 수는 없어요. 기록을 올리려면 공유한 사람에게 참여(Contributor) 권한을 받아야 합니다.</p>';
     return `<div class="post"><label for="rankNick">순위표에 표시할 이름</label>
       <div class="post-row"><input class="search" id="rankNick" maxlength="12" value="${esc(S.career.nick)}" placeholder="이름 (12자까지)"><button class="btn-main" data-act="rankPost" type="button">기록 올리기</button></div>
@@ -719,6 +735,17 @@
     if (!nick) return msg('이름을 입력해 주세요.');
     if (btn) btn.disabled = true;
     S.career.nick = nick; save();
+    if (ON.sb) {
+      const body = { name: nick, score: total, scores, rank: E.RANKS[S.career.rank].name, at: new Date().toISOString() };
+      try {
+        const cur = await ON.sb.mine();
+        if (cur && Number(cur.score) > total) { msg(`이미 올린 기록(${cur.score}점)이 더 높아서 그대로 둘게요.`); return; }
+        await ON.sb.post(body);
+        msg('순위표에 올렸어요.'); if (btn) btn.textContent = '올림';
+        loadBoard();
+      } catch (e) { if (btn) btn.disabled = false; msg('기록을 올리지 못했어요. 잠시 후 다시 눌러 주세요.'); }
+      return;
+    }
     const ref = ON.db.doc('ranking/' + ON.myId);
     const body = { name: nick, score: total, scores, rank: E.RANKS[S.career.rank].name, at: new Date().toISOString() };
     try {
@@ -862,7 +889,8 @@
     $('#hub').addEventListener('click', (e) => {
       const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
       const act = b.dataset.act;
-      if (act === 'hubTab') { S.hubTab = b.dataset.tab; renderHub(); $('#hub').scrollTop = 0; }
+      if (act === 'hubTab') { S.hubTab = b.dataset.tab; renderHub(); $('#hub').scrollTop = 0; if (S.hubTab === 'ranking' && ON.sb && Date.now() - ON.loadedAt > 10000) loadBoard(); }
+      else if (act === 'boardReload') { ON.state = 'loading'; refreshBoard(); ON.sb && ON.sb.client ? loadBoard() : initSupabase(); }
       else if (act === 'hubMethod') { S.hubMethod = b.dataset.id; renderHub(); }
       else if (act === 'hubStart') startDay();
       else if (act === 'hubTest') showTestIntro();

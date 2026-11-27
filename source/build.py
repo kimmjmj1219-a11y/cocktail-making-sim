@@ -2,7 +2,11 @@
 import pathlib
 root = pathlib.Path(__file__).parent
 h = (root / 'index.html').read_text()
-for f in ['data', 'engine', 'garnish', 'game']:
+# 단독 실행 버전만: Supabase 순위표 연결 (SDK + 연결 코드)
+h = h.replace('<script src="src/data.js"></script>',
+              '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>\n'
+              '<script src="src/online-supabase.js"></script>\n<script src="src/data.js"></script>')
+for f in ['online-supabase', 'data', 'engine', 'garnish', 'game']:
     src = (root / 'src' / f'{f}.js').read_text().replace('</script', '<\\/script')
     h = h.replace(f'<script src="src/{f}.js"></script>', '<script>\n' + src + '\n</script>')
 i = h.index('<style>'); head, body = h[:i], h[i:]
