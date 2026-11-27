@@ -401,6 +401,29 @@
       <ol>${r.steps.map((s) => `<li>${ING[s.ing].name} <span style="color:var(--muted)">${s.amt}</span>${s.alts.length ? ` <span style="color:var(--muted)">(${s.alts.map((a) => ING[a].name).join(', ')}도 가능)</span>` : ''}${s.top ? ` <span class="late">마무리 · ${STY[s.style].name}</span>` : ''}</li>`).join('')}</ol>
       ${r.special.length ? `<ul class="notes">${r.special.map((n) => `<li>${n}</li>`).join('')}</ul>` : ''}</div>`;
   }
+  /* 칵테일 이야기 (유래). 레시피 아래에 붙인다 */
+  const HIST = window.BAR_HISTORY || {};
+  const LEVEL = { '확실': ['ok', '기록으로 확인됨'], '유력': ['likely', '널리 알려진 설'], '설 여러 개': ['multi', '여러 설이 있어요'], '불명': ['none', '알려진 창작자 없음'] };
+  function historyCard(r) {
+    const h = HIST[r.id]; if (!h) return '';
+    const [cls, label] = LEVEL[h.level] || ['likely', h.level];
+    const val = (v) => esc(v && v !== '—' ? v : '알 수 없음');
+    return `<section class="hcard"><h4>이 칵테일 이야기 <span class="lvl ${cls}">${label}</span></h4>
+      <dl><dt>시기</dt><dd>${val(h.era)}</dd><dt>장소</dt><dd>${val(h.place)}</dd><dt>만든 사람</dt><dd>${val(h.creator)}</dd></dl>
+      <p>${esc(h.story)}</p></section>`;
+  }
+  /* 칵테일 연습: 메이킹 전에 레시피와 이야기를 먼저 보여준다 */
+  function showPracticePreview(id) {
+    const r = RC[id];
+    openModal(`<h2>${r.name} 연습</h2>
+      <p class="muted">레시피를 확인하고 시작하세요. 시간 제한은 없고, 만드는 중에도 레시피북을 볼 수 있어요.</p>
+      ${recipeCard(r, false)}${historyCard(r)}
+      <button class="btn-main" data-act="practiceGo" type="button">만들기 시작</button>
+      <button class="btn-ghost" data-act="practiceBack" type="button">목록으로</button>`, (e) => {
+      if (e.target.closest('[data-act="practiceGo"]')) { closeModal(); startPractice(id); }
+      else if (e.target.closest('[data-act="practiceBack"]') || e.target.classList.contains('modal')) closeModal();
+    });
+  }
   function procTags(r) {
     const P = r.proc, out = [];
     if (P.rim) out.push(RIM[P.rim].name);
@@ -423,14 +446,14 @@
     const r = RC[S.bookId] || S.order;
     openModal(`<h2>레시피북</h2>
       ${S.running && !S.practice ? '<div class="drain">펼쳐 둔 동안 손님 인내심이 1.5배 빨리 줄어요</div>' : ''}
-      <div id="bookCard">${recipeCard(r, r.id === S.order.id)}</div>
+      <div id="bookCard">${recipeCard(r, r.id === S.order.id)}${historyCard(r)}</div>
       <input class="search" id="bookSearch" type="search" placeholder="칵테일 이름 검색 (한글·영문)" value="${S.bookQuery}">
       <div class="rlist" id="bookList">${bookList()}</div>
       <button class="btn-main" data-act="closeBook" type="button">덮기</button>`, (e) => {
       const b = e.target.closest('[data-book]');
       if (b) {
         S.bookId = b.dataset.book;
-        $('#bookCard').innerHTML = recipeCard(RC[S.bookId], S.bookId === S.order.id);
+        $('#bookCard').innerHTML = recipeCard(RC[S.bookId], S.bookId === S.order.id) + historyCard(RC[S.bookId]);
         $('#bookList').innerHTML = bookList();
         $('.sheet').scrollTop = 0;
         return;
@@ -895,7 +918,7 @@
       else if (act === 'hubStart') startDay();
       else if (act === 'hubTest') showTestIntro();
       else if (act === 'hubBook') { S.bookOpen = false; S.bookId = S.order.id; renderBook(); }
-      else if (act === 'practice') startPractice(b.dataset.id);
+      else if (act === 'practice') showPracticePreview(b.dataset.id);
       else if (act === 'rankStart') startRanked();
     });
   }

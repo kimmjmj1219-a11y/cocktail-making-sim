@@ -6,7 +6,7 @@ h = (root / 'index.html').read_text()
 h = h.replace('<script src="src/data.js"></script>',
               '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>\n'
               '<script src="src/online-supabase.js"></script>\n<script src="src/data.js"></script>')
-for f in ['online-supabase', 'data', 'engine', 'garnish', 'game']:
+for f in ['online-supabase', 'data', 'engine', 'garnish', 'history', 'game']:
     src = (root / 'src' / f'{f}.js').read_text().replace('</script', '<\\/script')
     h = h.replace(f'<script src="src/{f}.js"></script>', '<script>\n' + src + '\n</script>')
 i = h.index('<style>'); head, body = h[:i], h[i:]

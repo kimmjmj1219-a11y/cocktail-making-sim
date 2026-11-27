@@ -9,7 +9,7 @@
 
 ## 구조
 - `index.html` — 바로 플레이할 수 있는 단일 파일 (빌드 결과)
-- `source/` — 원본: `src/online-supabase.js`(순위표 서버 연결), `src/data.js`(레시피·데이터), `src/engine.js`(채점·규칙), `src/garnish.js`(가니쉬 그림), `src/game.js`(화면), `docs/`(기획 문서)
+- `source/` — 원본: `src/online-supabase.js`(순위표 서버 연결), `src/data.js`(레시피·데이터), `src/engine.js`(채점·규칙), `src/garnish.js`(가니쉬 그림), `src/history.js`(칵테일 유래, `docs/cocktail-history.md`에서 생성), `src/game.js`(화면), `docs/`(기획 문서)
 - 원본을 고친 뒤 `python3 source/build.py`로 단일 파일을 다시 만듭니다.
 
 ## 순위표 (Supabase)

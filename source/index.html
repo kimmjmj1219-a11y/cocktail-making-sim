@@ -368,6 +368,16 @@ table.cmp tbody th { white-space: nowrap; }
 .warn-note { margin: 0; color: var(--warn); font-size: 13px; }
 .hist em.kicked { font-style: normal; font-size: 11px; color: var(--bad); border: 1px solid var(--bad); border-radius: 999px; padding: 0 6px; margin-left: 4px; }
 
+/* 칵테일 이야기 */
+.hcard { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 8px; background: var(--wood-2); }
+.hcard h4 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hcard dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13px; }
+.hcard dt { color: var(--muted); }
+.hcard dd { margin: 0; min-width: 0; }
+.hcard p { margin: 0; font-size: 14px; line-height: 1.65; }
+.lvl { font-family: var(--f-body); font-weight: 500; font-size: 11px; border-radius: 999px; padding: 1px 8px; border: 1px solid; }
+.lvl.ok { color: var(--good); } .lvl.likely { color: var(--brass); } .lvl.multi { color: var(--warn); } .lvl.none { color: var(--muted); }
+
 @media (max-height: 640px) {
   .mg-art { height: 120px; } .panel { height: 50%; min-height: 220px; } .stage svg.big { max-height: 170px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -390,4 +400,5 @@ table.cmp tbody th { white-space: nowrap; }
 <script src="src/data.js"></script>
 <script src="src/engine.js"></script>
 <script src="src/garnish.js"></script>
+<script src="src/history.js"></script>
 <script src="src/game.js"></script>
