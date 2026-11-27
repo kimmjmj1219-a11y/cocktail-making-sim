@@ -1,0 +1,1856 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>칵테일 메이킹 시뮬레이션</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700;800&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font-size:14px}img{max-width:100%}[hidden]{display:none!important}</style>
+<style>
+/* Layout: 세로 한 화면 앱. 위에서부터 손님 → 작업대(잔) → 조작 패널. 데스크톱은 가운데 520px 기둥 */
+:root {
+  color-scheme: dark;
+  --bg: #120d0b;        /* 밤의 월넛 바 */
+  --wood: #21170f;
+  --wood-2: #2d2017;
+  --line: #4a3628;
+  --ink: #f3e9da;
+  --muted: #b29f88;
+  --brass: #d4a74f;     /* 황동 바 레일 */
+  --brass-ink: #1a1209;
+  --good: #7cc480;
+  --warn: #e3b341;
+  --bad: #e0664f;
+  --glass: rgba(236, 228, 214, .72);
+  --f-display: 'Nanum Myeongjo', 'Noto Serif KR', serif;
+  --f-body: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+}
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px;
+  overflow: hidden; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+#app {
+  height: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 10px 12px; box-sizing: border-box; gap: 10px;
+}
+
+/* 상단 */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.brand { font-family: var(--f-display); font-weight: 800; font-size: 17px; letter-spacing: .02em; }
+.top .brand { font-size: 15px; letter-spacing: 0; word-break: keep-all; min-width: 0; }
+.top .stats { white-space: nowrap; }
+.brand small { display: block; font-family: var(--f-body); font-weight: 500; font-size: 11px; color: var(--muted); letter-spacing: .12em; }
+.stats { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.btn-book {
+  border: 1px solid var(--brass); background: transparent; color: var(--brass); border-radius: 999px;
+  padding: 6px 12px; font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+
+/* 손님 */
+.customer { display: flex; gap: 10px; align-items: flex-start; }
+.avatar {
+  flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 700; font-size: 16px; color: var(--brass-ink);
+}
+.order { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.who { font-size: 12px; color: var(--muted); }
+.bubble {
+  background: var(--ink); color: var(--brass-ink); border-radius: 4px 14px 14px 14px; padding: 9px 12px;
+  font-size: 15px; line-height: 1.4;
+}
+.bubble b { font-family: var(--f-display); font-weight: 800; font-size: 17px; }
+.patience { height: 6px; background: var(--wood-2); border-radius: 3px; overflow: hidden; }
+.patience i { display: block; height: 100%; width: 100%; background: var(--good); transform-origin: left; transition: background .3s; }
+.customer.enter { animation: enter .45s ease-out; }
+@keyframes enter { from { opacity: 0; transform: translateY(-8px); } }
+
+/* 작업대 */
+.stage {
+  flex: 1 1 auto; min-height: 150px; position: relative; border-radius: 14px; overflow: hidden;
+  background:
+    linear-gradient(180deg, transparent 0 78%, rgba(212,167,79,.18) 78% 79%, var(--wood) 79%),
+    radial-gradient(ellipse at 50% 35%, #2a1d15 0%, var(--bg) 70%);
+  border: 1px solid var(--line);
+}
+.stage .glass-wrap { position: absolute; inset: 8px 0 22px; display: grid; place-items: center; }
+.stage svg.big { height: 100%; max-height: 260px; width: auto; max-width: 70%; }
+.stage .hint { position: absolute; left: 12px; top: 10px; font-size: 12px; color: var(--muted); }
+.stage .tag {
+  position: absolute; right: 12px; top: 10px; font-size: 12px; color: var(--brass); border: 1px solid var(--brass);
+  border-radius: 999px; padding: 2px 9px;
+}
+.chips { position: absolute; left: 10px; right: 10px; bottom: 6px; display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.chip { font-size: 11px; background: rgba(0,0,0,.4); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--ink); }
+
+/* 조작 패널 */
+.panel {
+  flex: 0 0 auto; height: 46%; min-height: 250px; display: flex; flex-direction: column; gap: 8px;
+  background: var(--wood); border: 1px solid var(--line); border-radius: 14px; padding: 10px;
+  box-sizing: border-box;
+}
+.steps { display: flex; gap: 4px; align-items: center; }
+.steps span { flex: 1; text-align: center; font-size: 11px; padding: 4px 0; border-bottom: 2px solid var(--line); color: var(--muted); }
+.steps span.done { color: var(--ink); border-color: var(--muted); }
+.steps span.now { color: var(--brass); border-color: var(--brass); font-weight: 700; }
+.btn-dump {
+  flex: none; margin-left: 4px; border: 1px solid var(--bad); color: var(--bad); background: transparent; border-radius: 8px;
+  font-size: 12px; padding: 4px 9px; font-weight: 700;
+}
+.body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.title { font-size: 13px; color: var(--muted); margin: 2px 0 8px; }
+.grid { display: grid; gap: 6px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tile {
+  background: var(--wood-2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 6px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 13px; text-align: center; line-height: 1.25;
+}
+.tile svg { height: 48px; width: auto; }
+.tile svg.gicon { height: 40px; }
+.tile small { font-size: 11px; color: var(--muted); }
+.tile.sel { border-color: var(--brass); box-shadow: inset 0 0 0 1px var(--brass); }
+.tile .dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255,255,255,.25); }
+.big-choice { padding: 18px 8px; font-size: 15px; font-weight: 700; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 8px; scrollbar-width: none; }
+.tabs button { flex: none; border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 5px 11px; font-size: 12px; color: var(--muted); }
+.tabs button.on { background: var(--brass); color: var(--brass-ink); border-color: var(--brass); font-weight: 700; }
+.bottle {
+  touch-action: manipulation; position: relative; background: var(--wood-2); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 6px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; line-height: 1.2; min-height: 74px;
+}
+.bottle .b { width: 16px; height: 30px; border-radius: 4px 4px 3px 3px; position: relative; border: 1px solid rgba(255,255,255,.3); }
+.bottle .b::before { content: ""; position: absolute; left: 4px; right: 4px; top: -8px; height: 8px; background: inherit; border: 1px solid rgba(255,255,255,.3); border-bottom: none; border-radius: 2px 2px 0 0; }
+.bottle small { font-size: 10px; color: var(--muted); }
+.bottle.sel { border-color: var(--brass); box-shadow: inset 0 0 0 1px var(--brass); }
+.bottle.sel small { color: var(--brass); }
+.actions { display: flex; gap: 6px; }
+.btn-main {
+  flex: 1; border: none; background: var(--brass); color: var(--brass-ink); border-radius: 10px; padding: 12px; font-weight: 700; font-size: 15px;
+}
+.btn-main:disabled { opacity: .35; cursor: default; }
+.btn-ghost { border: 1px solid var(--line); background: transparent; border-radius: 10px; padding: 12px 14px; font-size: 14px; }
+
+/* 모달 */
+.modal { position: fixed; inset: 0; z-index: 20; background: rgba(8,5,4,.78); display: grid; place-items: center; padding: 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.sheet {
+  width: 100%; max-width: 480px; max-height: calc(100% - 24px); overflow-y: auto; background: var(--wood); border: 1px solid var(--line);
+  border-radius: 16px; padding: 18px; box-sizing: border-box; display: grid; gap: 12px;
+}
+.sheet h2 { font-family: var(--f-display); font-weight: 800; font-size: 22px; margin: 0; text-wrap: balance; }
+.sheet p { margin: 0; line-height: 1.6; color: var(--ink); }
+.sheet .muted { color: var(--muted); font-size: 13px; }
+.howto { display: grid; gap: 8px; margin: 0; padding-left: 20px; line-height: 1.5; }
+
+/* 미니게임 */
+.mg-pad {
+  touch-action: none; border: 2px dashed var(--brass); border-radius: 14px; min-height: 150px; display: grid; place-items: center;
+  text-align: center; font-weight: 700; color: var(--brass); background: var(--wood-2); padding: 12px;
+}
+.mg-pad.active { background: #3a2a1c; }
+.meter { position: relative; height: 22px; border-radius: 11px; background: var(--wood-2); border: 1px solid var(--line); overflow: hidden; }
+.meter .zone { position: absolute; top: 0; bottom: 0; background: rgba(124,196,128,.35); border-left: 2px solid var(--good); border-right: 2px solid var(--good); }
+.meter .cur { position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px; background: var(--ink); border-radius: 2px; }
+.meter .bar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--brass); }
+.mg-info { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mg-result { text-align: center; font-family: var(--f-display); font-weight: 800; font-size: 22px; color: var(--brass); min-height: 28px; }
+
+/* 결과 */
+.stars { font-size: 30px; letter-spacing: 4px; color: var(--brass); text-align: center; }
+.stars .off { color: var(--line); }
+.total { text-align: center; font-variant-numeric: tabular-nums; color: var(--muted); }
+.total b { font-size: 34px; color: var(--ink); font-family: var(--f-display); }
+.parts { display: grid; gap: 6px; }
+.part { display: grid; grid-template-columns: 84px 1fr 54px; gap: 8px; align-items: center; font-size: 13px; }
+.part .track { height: 8px; background: var(--wood-2); border-radius: 4px; overflow: hidden; }
+.part .track i { display: block; height: 100%; background: var(--brass); }
+.part .n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.cmp-wrap { overflow-x: auto; }
+table.cmp { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.cmp th, table.cmp td { padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+table.cmp th { color: var(--muted); font-weight: 500; font-size: 12px; }
+table.cmp td.ok { color: var(--good); }
+table.cmp td.ng { color: var(--bad); }
+table.cmp td.num, table.cmp th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* 레시피북 */
+.book-search { display: flex; gap: 6px; flex-wrap: wrap; }
+.rcard { border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 6px; background: var(--wood-2); }
+.rcard.cur { border-color: var(--brass); }
+.rcard h3 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: 18px; }
+.rcard h3 small { font-family: var(--f-body); font-weight: 400; font-size: 12px; color: var(--muted); margin-left: 6px; }
+.rcard ul { margin: 0; padding-left: 18px; line-height: 1.6; font-size: 14px; }
+.rmeta { display: flex; flex-wrap: wrap; gap: 4px; }
+.rmeta span { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--muted); }
+.rlist { display: flex; flex-wrap: wrap; gap: 6px; }
+.rlist button { border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 5px 10px; font-size: 13px; }
+.rlist button.on { border-color: var(--brass); color: var(--brass); }
+.drain { font-size: 12px; color: var(--warn); }
+
+/* 재료 카운터 · 레시피북 보조 */
+.stage .count {
+  position: absolute; right: 12px; top: 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums;
+  background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px;
+}
+.stage .count b { color: var(--brass); font-size: 16px; }
+.stage .tag { top: 40px; }
+.pour-head { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 2px 10px; font-size: 14px; color: var(--ink); }
+.counter { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 18px; color: var(--brass); }
+.counter.done { color: var(--good); }
+.rcard ol { margin: 0; padding-left: 22px; line-height: 1.7; font-size: 14px; }
+.late { font-size: 11px; color: var(--warn); border: 1px solid var(--warn); border-radius: 999px; padding: 0 6px; margin-left: 4px; }
+.notes { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: var(--warn); }
+.search {
+  width: 100%; box-sizing: border-box; background: var(--wood-2); border: 1px solid var(--line); border-radius: 10px;
+  color: var(--ink); font: inherit; padding: 9px 12px; user-select: text; -webkit-user-select: text;
+}
+.search:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
+table.cmp tr.sub th { color: var(--muted); font-size: 11px; letter-spacing: .08em; padding-top: 12px; }
+
+/* 직급 · 영업 */
+.career {
+  display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; width: 100%;
+  background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 12px; color: var(--muted);
+}
+.career b { color: var(--brass); }
+.career .xp { height: 6px; background: var(--wood-2); border-radius: 3px; overflow: hidden; }
+.career .xp i { display: block; height: 100%; background: var(--brass); }
+.career .n { font-variant-numeric: tabular-nums; }
+.career.ready { border-color: var(--brass); color: var(--brass); animation: glow 1.6s ease-in-out infinite; }
+@keyframes glow { 50% { box-shadow: 0 0 0 3px rgba(212,167,79,.25); } }
+.stats .test-on { color: var(--bad); }
+.day-list { display: grid; gap: 4px; }
+.day-list div { display: grid; grid-template-columns: 56px 1fr 40px; gap: 8px; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; }
+.day-list b { text-align: right; }
+.stars-s { color: var(--brass); letter-spacing: 2px; }
+.ledger { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; font-size: 14px; }
+.ledger div { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; }
+.ledger span:first-child { color: var(--muted); }
+.ledger .sum { border-top: 1px solid var(--line); padding-top: 6px; font-size: 16px; }
+.ledger .sum b { color: var(--brass); font-family: var(--f-display); font-size: 20px; }
+.promo-note { color: var(--brass); }
+table.cmp tr.cur th, table.cmp tr.cur td { color: var(--brass); }
+
+/* 잔 준비 · 추가 공정 */
+.prep { display: grid; gap: 6px; margin-bottom: 10px; }
+.prep b { font-size: 12px; color: var(--muted); font-weight: 500; letter-spacing: .04em; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt {
+  display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--wood-2);
+  border-radius: 999px; padding: 4px 12px; font-size: 13px; min-height: 36px;
+}
+.opt svg.gicon { height: 24px; width: auto; }
+.opt.sel { border-color: var(--brass); color: var(--brass); box-shadow: inset 0 0 0 1px var(--brass); }
+.link { border: none; background: none; color: var(--brass); font-size: 13px; text-decoration: underline; padding: 0; }
+.tile:disabled { cursor: default; }
+.rmeta.proc span { color: var(--warn); border-color: var(--warn); }
+.mg-pad.split { display: grid; grid-template-columns: 1fr 1fr; place-items: stretch; padding: 0; gap: 0; overflow: hidden; }
+.mg-pad.split span { display: grid; place-items: center; min-height: 150px; }
+.mg-pad.split span + span { border-left: 2px dashed var(--brass); }
+.mg-pad.split span.hit { background: #3a2a1c; }
+
+/* 메인 화면 */
+.hub {
+  position: fixed; inset: 0; z-index: 15; background: var(--bg); overflow-y: auto; overscroll-behavior: contain;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.hub-in {
+  max-width: 520px; margin: 0 auto; display: grid; gap: 12px; padding-block: 12px 24px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.hub-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.hub-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+.hub-tabs button { background: none; border: none; border-bottom: 2px solid transparent; padding: 10px 0; color: var(--muted); font-size: 14px; }
+.hub-tabs button.on { color: var(--brass); border-color: var(--brass); font-weight: 700; }
+.hub-body { display: grid; gap: 12px; min-width: 0; }
+.hub-card { background: var(--wood); border: 1px solid var(--line); border-radius: 14px; padding: 14px; display: grid; gap: 8px; min-width: 0; }
+table.cmp tbody th { white-space: nowrap; }
+.hub-card h3 { margin: 0; font-size: 13px; color: var(--muted); font-weight: 500; letter-spacing: .04em; }
+.hub-card.day { grid-template-columns: auto 1fr; align-items: center; gap: 16px; }
+.day-no { font-family: var(--f-display); font-weight: 800; font-size: 52px; line-height: 1; color: var(--brass); font-variant-numeric: tabular-nums; }
+.day-no small { font-size: 16px; margin-left: 2px; color: var(--ink); }
+.day-meta { display: grid; gap: 2px; font-size: 13px; color: var(--muted); }
+.day-meta b { color: var(--ink); font-size: 16px; }
+.xp-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.xp { height: 6px; background: var(--wood-2); border-radius: 3px; overflow: hidden; }
+.xp.big { height: 10px; border-radius: 5px; }
+.xp i { display: block; height: 100%; background: var(--brass); }
+.btn-start { padding: 16px; font-size: 17px; }
+.btn-test { border: 1px solid var(--brass); background: transparent; color: var(--brass); border-radius: 10px; padding: 12px; font-weight: 700; animation: glow 1.6s ease-in-out infinite; }
+.hub-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hub-row .btn-ghost:disabled { opacity: .4; }
+.tiles4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; text-align: center; }
+.tiles4 div { display: grid; gap: 2px; }
+.tiles4 b { font-family: var(--f-display); font-size: 22px; font-variant-numeric: tabular-nums; }
+.tiles4 b small { font-size: 11px; color: var(--muted); font-family: var(--f-body); }
+.tiles4 span { font-size: 11px; color: var(--muted); }
+.hist { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: baseline; font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.hist:last-child { border-bottom: none; }
+.hist span:nth-child(2) { color: var(--muted); font-size: 12px; }
+.hist b.ok { color: var(--good); } .hist b.ng { color: var(--bad); }
+.plist { display: grid; gap: 6px; }
+.prow {
+  display: grid; grid-template-columns: 1fr auto 56px; gap: 10px; align-items: center; text-align: left;
+  background: var(--wood); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+}
+.prow .pn { display: grid; min-width: 0; }
+.prow .pn b { font-size: 15px; }
+.prow .pn small { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow .pm { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; }
+.prow .pb { font-size: 12px; color: var(--brass); text-align: right; font-variant-numeric: tabular-nums; }
+.stats .practice-on { color: var(--good); }
+.career.practice { border-color: var(--good); color: var(--good); }
+.career.practice b { color: var(--good); }
+
+/* 랭킹 */
+.stats .rank-on { color: #b9a3d0; }
+.career.ranking { border-color: #b9a3d0; color: #b9a3d0; cursor: default; }
+.career.ranking .xp i { background: #b9a3d0; }
+.brow { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.brow:last-child { border-bottom: none; }
+.brow .bn { font-family: var(--f-display); font-weight: 800; color: var(--muted); text-align: center; }
+.brow:nth-child(-n+3) .bn { color: var(--brass); }
+.brow .bname { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.brow .bname small { font-size: 11px; color: var(--muted); }
+.brow b { font-family: var(--f-display); font-size: 18px; }
+.brow.me { background: rgba(212,167,79,.08); border-radius: 8px; padding-inline: 6px; }
+.brow .mine { font-style: normal; font-size: 11px; color: var(--brass); border: 1px solid var(--brass); border-radius: 999px; padding: 0 6px; margin-left: 6px; vertical-align: 2px; }
+.post { display: grid; gap: 6px; }
+.post label { font-size: 12px; color: var(--muted); }
+.post-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.post-row .btn-main { padding: 10px 14px; font-size: 14px; }
+
+/* 메이킹 모션 */
+.mg-art { position: relative; height: 170px; display: grid; place-items: center; overflow: hidden; }
+.mg-art .v { position: relative; height: 100%; aspect-ratio: 120 / 190; }
+.mg-art .v svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mg-art .tool { transform-box: view-box; transform-origin: 60px -26px; }
+.mg-art .v.shaking { animation: shake .42s ease-in-out infinite; transform-origin: 50% 65%; }
+.mg-art.hit .v.shaking { animation: shake .42s ease-in-out infinite, flashOk .3s; }
+.mg-art.miss .v.shaking { animation: shake .42s ease-in-out infinite, flashNo .3s; }
+@keyframes shake {
+  0% { transform: translate(0, 0) rotate(-14deg); } 25% { transform: translate(6px, -14px) rotate(10deg); }
+  50% { transform: translate(0, 2px) rotate(-6deg); } 75% { transform: translate(-6px, -12px) rotate(14deg); } 100% { transform: translate(0, 0) rotate(-14deg); }
+}
+@keyframes flashOk { 50% { filter: drop-shadow(0 0 10px var(--good)); } }
+@keyframes flashNo { 50% { filter: drop-shadow(0 0 10px var(--bad)); } }
+.mg-art.holding .spoon { animation: stir .5s linear infinite; }
+.mg-art.swirl .spoon { animation: stir .4s linear 2; }
+@keyframes stir {
+  0% { transform: translateX(-11px) rotate(-5deg); } 25% { transform: translateX(0) rotate(0deg) scaleY(.97); }
+  50% { transform: translateX(11px) rotate(5deg); } 75% { transform: translateX(0) rotate(0deg) scaleY(1.02); } 100% { transform: translateX(-11px) rotate(-5deg); }
+}
+.mg-art.press .muddler { animation: press .2s ease-out; }
+@keyframes press { 45% { transform: translateY(30px); } }
+.mg-art .stick { transition: transform .09s ease-out; }
+.mg-art.swz-l .stick { transform: rotate(-9deg) skewX(-6deg); }
+.mg-art.swz-r .stick { transform: rotate(9deg) skewX(6deg); }
+.mg-art.settle .v { animation: settle .5s ease-out; }
+@keyframes settle { 40% { transform: translateY(-4px); } }
+/* 쓰로잉: 위 틴이 올라가며 물줄기가 길어짐 */
+.mg-art.throw { display: block; }
+.mg-art.throw .tin { position: absolute; left: 50%; width: 46px; border: 2.5px solid #aeb4ba; background: rgba(190,196,202,.12); }
+.mg-art.throw .tin.bot { bottom: 6px; height: 62px; margin-left: -23px; border-top: none; border-radius: 0 0 8px 8px; overflow: hidden; }
+.mg-art.throw .tin.bot i { position: absolute; left: 0; right: 0; bottom: 0; height: 45%; background: var(--liq); opacity: .7; }
+.mg-art.throw .tin.top { height: 42px; width: 40px; margin-left: -6px; border-bottom: none; border-radius: 8px 8px 0 0;
+  bottom: calc(72px + var(--v) * 70px); transform: rotate(-58deg); transform-origin: 0 100%; transition: bottom .05s linear; }
+.mg-art.throw .tin.bot b { position: absolute; width: 14px; height: 14px; border-radius: 3px; background: rgba(255,255,255,.26); border: 1px solid rgba(255,255,255,.65); }
+.mg-art.throw .tin.bot b:nth-of-type(1) { left: 5px; bottom: 6px; transform: rotate(12deg); }
+.mg-art.throw .tin.bot b:nth-of-type(2) { left: 20px; bottom: 14px; transform: rotate(-10deg); }
+.mg-art.throw .tin.bot b:nth-of-type(3) { left: 12px; bottom: 26px; transform: rotate(20deg); }
+.mg-art.throw .stream { position: absolute; left: 50%; margin-left: -2px; width: 4px; border-radius: 2px; background: var(--liq);
+  bottom: 60px; height: calc(14px + var(--v) * 70px); opacity: 0; transition: opacity .12s; }
+.mg-art.throw.holding .stream { opacity: .9; }
+.mg-art.throw:not(.holding) .tin.top { bottom: 72px; transition: bottom .25s ease-out; }
+
+/* 쫓겨남 */
+.kick { margin: 0; padding: 10px 12px; border: 1px solid var(--bad); border-radius: 10px; color: var(--bad); font-weight: 700; line-height: 1.5; }
+.warn-note { margin: 0; color: var(--warn); font-size: 13px; }
+.hist em.kicked { font-style: normal; font-size: 11px; color: var(--bad); border: 1px solid var(--bad); border-radius: 999px; padding: 0 6px; margin-left: 4px; }
+
+@media (max-height: 640px) {
+  .mg-art { height: 120px; } .panel { height: 50%; min-height: 220px; } .stage svg.big { max-height: 170px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div class="top">
+    <div class="brand">칵테일 메이킹 시뮬레이션<small id="brandRank">COCKTAIL BAR · 바텐더</small></div>
+    <div class="stats" id="stats"></div>
+    <button class="btn-book" id="btnBook" type="button">레시피북</button>
+  </div>
+  <button class="career" id="careerBar" type="button" aria-label="직급과 경험치"></button>
+  <div class="customer" id="customer"></div>
+  <div class="stage" id="stage"></div>
+  <div class="panel" id="panel"></div>
+</div>
+<div id="hub" class="hub" hidden></div>
+<div id="modalRoot"></div>
+
+<script>
+/* 게임 데이터 (출처: '현대 인기 클래식 & 모던 클래식 칵테일 100' 시트)
+ * 재료 group = 같은 계열. 재료 선택 단계의 오답 보기는 같은 group에서 뽑는다.
+ * 브라우저에서는 window.BAR_DATA, Node에서는 module.exports */
+(function (root) {
+  const G = {
+    spirit: '베이스 스피릿', liqueur: '리큐어', aperitif: '아페리티프·베르무트', juice: '주스·퓌레',
+    syrup: '시럽·감미료', sparkling: '탄산·스파클링', bitters: '비터스·향', savory: '양념', other: '크림·달걀·커피', fresh: '허브·생과일'
+  };
+  // [id, 이름, group, 색]
+  const ING = [
+    ['gin', '진', 'spirit', '#e6edf0'], ['old_tom_gin', '올드 톰 진', 'spirit', '#ece6d2'],
+    ['vodka', '보드카', 'spirit', '#eef1f3'], ['vanilla_vodka', '바닐라 보드카', 'spirit', '#f1e7cf'], ['citron_vodka', '시트론 보드카', 'spirit', '#f2f0d0'],
+    ['white_rum', '화이트 럼', 'spirit', '#f1ede2'], ['dark_rum', '다크 럼', 'spirit', '#5a2a10'], ['aged_rum', '에이징 럼', 'spirit', '#a5561c'],
+    ['demerara_rum', '데메라라 럼', 'spirit', '#7a3a12'], ['cachaca', '카샤사', 'spirit', '#efe9d6'],
+    ['tequila', '테킬라 블랑코', 'spirit', '#efe4c0'], ['reposado', '레포사도 테킬라', 'spirit', '#e3c27a'], ['mezcal', '메즈칼', 'spirit', '#e8dfc0'],
+    ['bourbon', '버번', 'spirit', '#b8641c'], ['rye', '라이 위스키', 'spirit', '#a8571a'], ['scotch', '블렌디드 스카치', 'spirit', '#c58a2e'],
+    ['islay_scotch', '아일라 스카치', 'spirit', '#b98030'], ['irish_whiskey', '아이리시 위스키', 'spirit', '#c9882e'],
+    ['cognac', '코냑', 'spirit', '#94461a'], ['pisco', '피스코', 'spirit', '#f0ecdf'], ['applejack', '애플잭', 'spirit', '#c0781e'],
+
+    ['cointreau', '쿠앵트로', 'liqueur', '#f6eed8'], ['orange_curacao', '오렌지 큐라소', 'liqueur', '#e98a2a'],
+    ['maraschino', '마라스키노', 'liqueur', '#f3f0e6'], ['green_chartreuse', '그린 샤르트뢰즈', 'liqueur', '#7fae3a'], ['yellow_chartreuse', '옐로 샤르트뢰즈', 'liqueur', '#e3d04a'],
+    ['benedictine', '베네딕틴', 'liqueur', '#c88a2a'], ['creme_de_violette', '크렘 드 바이올렛', 'liqueur', '#7b5aa6'], ['creme_de_mure', '크렘 드 뮈르', 'liqueur', '#4a1030'],
+    ['creme_de_cassis', '크렘 드 카시스', 'liqueur', '#3e0c22'], ['amaretto', '아마레토', 'liqueur', '#b0541c'], ['drambuie', '드람뷔', 'liqueur', '#c9862a'],
+    ['coffee_liqueur', '커피 리큐어', 'liqueur', '#2b1608'], ['cacao_white', '크렘 드 카카오 (화이트)', 'liqueur', '#f4efe4'], ['cacao_dark', '크렘 드 카카오 (다크)', 'liqueur', '#4a2412'],
+    ['menthe_green', '크렘 드 망트 (그린)', 'liqueur', '#3fae5a'], ['menthe_white', '크렘 드 망트 (화이트)', 'liqueur', '#f2f4f0'], ['peach_schnapps', '피치 슈냅스', 'liqueur', '#f7d3a8'],
+    ['cherry_liqueur', '체리 리큐어', 'liqueur', '#8e1530'], ['chambord', '샹보르', 'liqueur', '#5a0f2e'], ['passion_liqueur', '패션프루트 리큐어', 'liqueur', '#f2b632'],
+    ['elderflower', '엘더플라워 리큐어', 'liqueur', '#f1ead0'], ['falernum', '팔레르넘', 'liqueur', '#efe3c2'],
+
+    ['campari', '캄파리', 'aperitif', '#c8102e'], ['aperol', '아페롤', 'aperitif', '#f2601d'], ['sweet_vermouth', '스위트 베르무트', 'aperitif', '#6e1f1a'],
+    ['dry_vermouth', '드라이 베르무트', 'aperitif', '#e8e2b8'], ['lillet_blanc', '릴레 블랑', 'aperitif', '#f0dc8a'], ['dry_sherry', '드라이 셰리', 'aperitif', '#e9cf8a'],
+    ['amaro_nonino', '아마로 노니노', 'aperitif', '#b8641c'], ['fernet', '페르넷 브랑카', 'aperitif', '#2a1a10'], ['amer_picon', '아메르 피콘', 'aperitif', '#8a3a14'],
+
+    ['lemon', '레몬 주스', 'juice', '#f3e68a'], ['lime', '라임 주스', 'juice', '#cfe08a'], ['orange', '오렌지 주스', 'juice', '#f7a01b'],
+    ['grapefruit', '자몽 주스', 'juice', '#f4a38a'], ['cranberry', '크랜베리 주스', 'juice', '#a3122a'], ['pineapple', '파인애플 주스', 'juice', '#f3d15a'],
+    ['tomato', '토마토 주스', 'juice', '#b8281c'], ['peach_puree', '화이트 피치 퓌레', 'juice', '#f6c9a0'], ['passion_puree', '패션프루트 퓌레', 'juice', '#f2b632'],
+
+    ['simple', '심플 시럽', 'syrup', '#f6f1e1'], ['honey', '꿀 시럽', 'syrup', '#e9b949'], ['agave', '아가베 시럽', 'syrup', '#e8c36a'],
+    ['grenadine', '그레나딘', 'syrup', '#b1122e'], ['orgeat', '오르쟈 시럽', 'syrup', '#f2ead8'], ['raspberry_syrup', '라즈베리 시럽', 'syrup', '#c2185b'],
+    ['cinnamon_syrup', '시나몬 시럽', 'syrup', '#b5651d'], ['honey_ginger', '꿀-생강 시럽', 'syrup', '#e3b04a'], ['passion_syrup', '패션프루트 시럽', 'syrup', '#f0a830'],
+    ['coconut_cream', '코코넛 크림', 'syrup', '#fbf7ee'], ['sugar', '설탕', 'syrup', '#ffffff'], ['brown_sugar', '흑설탕', 'syrup', '#8a5a2a'],
+    ['marmalade', '오렌지 마멀레이드', 'syrup', '#f08a1e'],
+
+    ['soda', '소다수', 'sparkling', '#f0f7f9'], ['tonic', '토닉워터', 'sparkling', '#eaf4f4'], ['ginger_beer', '진저비어', 'sparkling', '#d9c27a'],
+    ['cola', '콜라', 'sparkling', '#3b1a0c'], ['prosecco', '프로세코', 'sparkling', '#f3e7a6'], ['champagne', '샴페인', 'sparkling', '#f4e6a0'],
+    ['grapefruit_soda', '자몽 소다', 'sparkling', '#f6c8b8'],
+
+    ['angostura', '앙고스투라 비터스', 'bitters', '#7a1c10'], ['orange_bitters', '오렌지 비터스', 'bitters', '#d0641c'], ['peychauds', '페이쇼 비터스', 'bitters', '#c0281c'],
+    ['absinthe', '압생트', 'bitters', '#9fc85a'], ['orange_flower', '오렌지 플라워 워터', 'bitters', '#f8f4ea'],
+
+    ['worcestershire', '우스터 소스', 'savory', '#3d1f12'], ['tabasco', '타바스코', 'savory', '#c0301c'], ['salt_pepper', '소금·후추', 'savory', '#d8d4cc'],
+    ['olive_brine', '올리브 브라인', 'savory', '#c8c89a'],
+
+    ['egg_white', '달걀흰자', 'other', '#f8f6ee'], ['cream', '크림', 'other', '#fbf6ea'], ['espresso', '에스프레소', 'other', '#3a1f0e'],
+    ['hot_coffee', '뜨거운 커피', 'other', '#2e1a0e'], ['milk', '우유', 'other', '#fafafa'],
+
+    ['mint', '민트 잎', 'fresh', '#4c9a4a'], ['basil', '바질 잎', 'fresh', '#3f8a3a'], ['jalapeno', '할라피뇨', 'fresh', '#3a8a2a'],
+    ['lime_pieces', '라임 조각', 'fresh', '#a8d04a'], ['cucumber', '오이', 'fresh', '#7ab85a'], ['rosemary', '로즈메리', 'fresh', '#5a7a4a']
+  ].map(([id, name, group, color]) => ({ id, name, group, color }));
+
+  // 사실상 같은 재료: 서로의 오답 보기로 내지 않음
+  const twins = [];
+
+  const glasses = [
+    ['highball', '하이볼'], ['rocks', '록스'], ['coupe', '쿠프'], ['martini', '마티니'], ['nick_nora', '닉 앤 노라'],
+    ['flute', '플루트'], ['wine', '와인'], ['margarita', '마가리타'], ['copper_mug', '구리 머그'], ['hurricane', '허리케인'],
+    ['tiki_mug', '티키 머그'], ['julep_cup', '줄렙 컵'], ['irish_coffee', '아이리시 커피']
+  ].map(([id, name]) => ({ id, name }));
+
+  const ices = [
+    ['cube', '큐브 아이스'], ['stick', '스틱 아이스'], ['big', '4x4x4 아이스'], ['rock', 'Rock 아이스'], ['crushed', '크러시드 아이스'], ['none', '얼음 없음 (업)']
+  ].map(([id, name]) => ({ id, name }));
+
+  /* vessel: 재료를 담는 용기. 빌드는 잔에 바로 */
+  const methods = [
+    { id: 'shake', name: '셰이킹', desc: '셰이커에 담고 흔들기', vessel: 'shaker' },
+    { id: 'stir', name: '스터', desc: '믹싱 글라스에 담고 젓기', vessel: 'mixing_glass' },
+    { id: 'build', name: '빌드', desc: '잔을 고른 뒤 잔에 바로', vessel: null },
+    { id: 'throw', name: '쓰로잉', desc: '보스턴 셰이커로 던지듯 섞기', vessel: 'boston' }
+  ];
+  const vessels = [
+    { id: 'shaker', name: '셰이커' }, { id: 'mixing_glass', name: '믹싱 글라스' }, { id: 'boston', name: '보스턴 셰이커' }
+  ];
+
+  /* 공정
+   * 잔 준비: 림·린스·잔 데우기 (잔을 고른 뒤)
+   * 추가 공정: 머들·드라이 셰이크·스위즐 (재료를 담은 뒤, 메이킹 전)
+   * 마무리 방식: 메이킹 후 넣는 재료를 어떻게 넣는지 */
+  const rims = [['none', '림 없음'], ['salt', '솔트 림'], ['sugar', '슈거 림'], ['chili_salt', '칠리 솔트 림']].map(([id, name]) => ({ id, name }));
+  const procs = [
+    { id: 'muddle', name: '머들', desc: '머들러로 재료를 으깨 향 내기' },
+    { id: 'dry', name: '드라이 셰이크', desc: '얼음 없이 먼저 흔들어 거품 내기' },
+    { id: 'swizzle', name: '스위즐', desc: '스위즐 스틱을 비벼 섞기' }
+  ];
+  const styles = [
+    { id: 'top', name: '탑업', desc: '위로 가득 채우기' },
+    { id: 'float', name: '플로트', desc: '표면에 띄우기' },
+    { id: 'drizzle', name: '드리즐', desc: '위에서 흘려 넣기' },
+    { id: 'sink', name: '싱크', desc: '바닥으로 가라앉히기' },
+    { id: 'drop', name: '드롭', desc: '몇 방울 떨어뜨리기' },
+    { id: 'side', name: '사이드', desc: '섞지 않고 따로 곁들이기' }
+  ];
+
+  const garnishes = [
+    ['lime_wedge', '라임 웨지', '#9ccc3c'], ['lime_wheel', '라임 휠', '#b5dc55'], ['lemon_twist', '레몬 트위스트', '#f5e06a'],
+    ['lemon_wheel', '레몬 휠', '#f2d43a'], ['orange_peel', '오렌지 필', '#e8801a'], ['orange_slice', '오렌지 슬라이스', '#f39a1e'],
+    ['orange_cherry', '오렌지 + 체리', '#d2452a'], ['cherry', '체리', '#b3122e'], ['olive', '올리브', '#7d8a2e'],
+    ['mint_sprig', '민트 가지', '#4c9a4a'], ['basil_leaf', '바질 잎', '#3f8a3a'], ['coffee_beans', '커피콩 3알', '#4a2812'],
+    ['pineapple_wedge', '파인애플 웨지', '#f3c63a'], ['grapefruit_wedge', '자몽 웨지', '#f08a7a'], ['grapefruit_twist', '자몽 트위스트', '#f4a38a'],
+    ['celery', '셀러리 스틱', '#8fbf5a'], ['candied_ginger', '설탕 절임 생강', '#d9a54a'], ['raspberry', '라즈베리', '#c2185b'],
+    ['blackberry', '블랙베리', '#3a0f2a'], ['passionfruit_half', '패션프루트 반쪽', '#f2b632'], ['nutmeg', '넛멕 가루', '#8a5a2a'],
+    ['jalapeno_slice', '할라피뇨 슬라이스', '#3a8a2a'], ['none', '가니쉬 없음', 'transparent']
+  ].map(([id, name, color, rim]) => ({ id, name, color, rim: !!rim }));
+
+  /* 레시피
+   * steps: '재료id:양' 을 | 로 구분. 재료 선택 단계 순서 그대로 출제된다.
+   *        끝에 ':top' ':float' ':drizzle' ':sink' ':drop' ':side' 가 붙은 재료는 메이킹 후 '마무리' 단계에서 그 방식으로 넣는 재료.
+   *        '심플/설탕' 처럼 / 로 묶으면 둘 다 정답이고, 서로 오답 보기로도 나오지 않는다.
+   * special: 공정 설명 (레시피북·결과 화면에 표시)
+   * proc: 필요한 공정. 'muddle dry swizzle rinse warm rim=salt' 처럼 공백으로 구분 */
+  const STYLE_IDS = ['top', 'float', 'drizzle', 'sink', 'drop', 'side'];
+  const R = (id, ko, en, cat, method, glass, ice, garnish, steps, special, proc) => ({
+    id, name: ko, en, cat, method, glass, ice, garnish,
+    steps: steps.split('|').map((s) => {
+      const [ings, amt, flag] = s.split(':'); const [ing, ...alts] = ings.split('/');
+      const top = STYLE_IDS.includes(flag);
+      return { ing, alts, amt, top, style: top ? flag : null };
+    }),
+    special: special || [],
+    proc: (proc || '').split(' ').filter(Boolean).reduce((o, w) => { const [k, v] = w.split('='); o[k] = v || true; return o; }, {})
+  });
+  const C = '클래식', M = '모던 클래식';
+
+  const recipes = [
+    R('negroni', '네그로니', 'Negroni', C, 'stir', 'rocks', 'big', 'orange_peel', 'gin:30ml|campari:30ml|sweet_vermouth:30ml'),
+    R('margarita', '마가리타', 'Margarita', C, 'shake', 'margarita', 'none', 'lime_wheel', 'tequila:50ml|cointreau:20ml|lime:15ml', ['림: 잔 테두리에 소금을 미리 묻힘'], 'rim=salt'),
+    R('old_fashioned', '올드 패션드', 'Old Fashioned', C, 'stir', 'rocks', 'big', 'orange_peel', 'bourbon:45ml|simple:7.5ml|angostura:2대시'),
+    R('dry_martini', '드라이 마티니', 'Dry Martini', C, 'stir', 'martini', 'none', 'olive', 'gin:60ml|dry_vermouth:10ml'),
+    R('espresso_martini', '에스프레소 마티니', 'Espresso Martini', M, 'shake', 'coupe', 'none', 'coffee_beans', 'vodka:50ml|coffee_liqueur:20ml|espresso:30ml|simple:10ml'),
+    R('daiquiri', '다이키리', 'Daiquiri', C, 'shake', 'coupe', 'none', 'lime_wheel', 'white_rum:60ml|lime:25ml|simple:15ml'),
+    R('aperol_spritz', '아페롤 스프리츠', 'Aperol Spritz', C, 'build', 'wine', 'cube', 'orange_slice', 'aperol:60ml|prosecco:90ml|soda:30ml'),
+    R('paloma', '팔로마', 'Paloma', C, 'build', 'highball', 'cube', 'grapefruit_wedge', 'tequila:50ml|lime:15ml|grapefruit_soda:120ml', ['림: 잔 테두리에 소금을 미리 묻힘'], 'rim=salt'),
+    R('whiskey_sour', '위스키 사워', 'Whiskey Sour', C, 'shake', 'rocks', 'cube', 'orange_cherry', 'bourbon:60ml|lemon:30ml|simple:20ml|egg_white:1개', ['드라이 셰이크: 달걀흰자는 얼음 없이 먼저 흔든 뒤 얼음 넣고 다시 셰이킹'], 'dry'),
+    R('manhattan', '맨해튼', 'Manhattan', C, 'stir', 'coupe', 'none', 'cherry', 'rye:50ml|sweet_vermouth:20ml|angostura:2대시'),
+    R('amaretto_sour', '아마레토 사워', 'Amaretto Sour', C, 'shake', 'rocks', 'cube', 'orange_cherry', 'amaretto:45ml|lemon:30ml|simple:10ml|egg_white:1개', ['드라이 셰이크: 달걀흰자'], 'dry'),
+    R('mojito', '모히토', 'Mojito', C, 'build', 'highball', 'crushed', 'mint_sprig', 'white_rum:45ml|lime:25ml|simple/sugar:20ml|mint:8잎|soda:업:top', ['머들: 민트·라임·시럽을 잔에서 먼저 으깸', '탑업: 크러시드 아이스를 채운 뒤 소다로 마무리'], 'muddle'),
+    R('gimlet', '김렛', 'Gimlet', C, 'shake', 'coupe', 'none', 'lime_wheel', 'gin:60ml|lime:20ml|simple:20ml'),
+    R('bloody_mary', '블러디 메리', 'Bloody Mary', C, 'throw', 'highball', 'cube', 'celery', 'vodka:45ml|tomato:90ml|lemon:15ml|worcestershire:2대시|tabasco:2대시|salt_pepper:한 꼬집'),
+    R('americano', '아메리카노', 'Americano', C, 'build', 'highball', 'cube', 'orange_slice', 'campari:30ml|sweet_vermouth:30ml|soda:업'),
+    R('moscow_mule', '모스코 뮬', 'Moscow Mule', C, 'build', 'copper_mug', 'cube', 'lime_wedge', 'vodka:45ml|lime:15ml|ginger_beer:120ml'),
+    R('bamboo', '뱀부', 'Bamboo', C, 'stir', 'nick_nora', 'none', 'lemon_twist', 'dry_sherry:45ml|dry_vermouth:45ml|orange_bitters:2대시'),
+    R('zombie', '좀비', 'Zombie', C, 'shake', 'tiki_mug', 'crushed', 'mint_sprig', 'white_rum:30ml|dark_rum:30ml|lime:20ml|grapefruit:15ml|falernum:15ml|cinnamon_syrup:10ml|absinthe:6방울'),
+    R('boulevardier', '불바디에', 'Boulevardier', C, 'stir', 'rocks', 'big', 'orange_peel', 'bourbon:45ml|campari:30ml|sweet_vermouth:30ml'),
+    R('penicillin', '페니실린', 'Penicillin', M, 'shake', 'rocks', 'big', 'candied_ginger', 'scotch:60ml|lemon:22.5ml|honey_ginger:22.5ml|islay_scotch:7.5ml:float', ['플로트: 셰이킹 후 잔에 따르고 아일라 스카치를 위에 띄움']),
+    R('pisco_sour', '피스코 사워', 'Pisco Sour', C, 'shake', 'coupe', 'none', 'none', 'pisco:60ml|lime:30ml|simple:20ml|egg_white:1개|angostura:3방울:drop', ['드라이 셰이크: 달걀흰자', '마무리: 잔에 따른 뒤 거품 위에 비터스를 떨어뜨림'], 'dry'),
+    R('clover_club', '클로버 클럽', 'Clover Club', C, 'shake', 'coupe', 'none', 'raspberry', 'gin:45ml|lemon:15ml|raspberry_syrup:15ml|egg_white:1개', ['드라이 셰이크: 달걀흰자'], 'dry'),
+    R('french_75', '프렌치 75', 'French 75', C, 'shake', 'flute', 'none', 'lemon_twist', 'gin:30ml|lemon:15ml|simple:15ml|champagne:60ml:top', ['탑업: 셰이킹 후 잔에 따르고 샴페인으로 채움']),
+    R('mai_tai', '마이타이', 'Mai Tai', C, 'shake', 'rocks', 'crushed', 'mint_sprig', 'aged_rum:60ml|lime:20ml|orange_curacao:15ml|orgeat:10ml'),
+    R('gin_fizz', '진 피즈', 'Gin Fizz', C, 'shake', 'highball', 'cube', 'lemon_wheel', 'gin:45ml|lemon:30ml|simple:15ml|soda:업:top', ['탑업: 셰이킹 후 잔에 따르고 소다로 채움']),
+    R('pornstar_martini', '포른스타 마티니', 'Pornstar Martini', M, 'shake', 'coupe', 'none', 'passionfruit_half', 'vanilla_vodka:45ml|passion_liqueur:15ml|passion_puree:30ml|lime:15ml|prosecco:60ml:side', ['사이드: 프로세코는 섞지 않고 샷 잔에 따로 곁들임']),
+    R('gin_basil_smash', '진 바질 스매시', 'Gin Basil Smash', M, 'shake', 'rocks', 'cube', 'basil_leaf', 'gin:60ml|lemon:25ml|simple:15ml|basil:10잎', ['머들: 바질을 셰이커에서 먼저 으깸'], 'muddle'),
+    R('vodka_martini', '보드카 마티니', 'Vodka Martini', C, 'stir', 'martini', 'none', 'lemon_twist', 'vodka:60ml|dry_vermouth:10ml'),
+    R('bees_knees', '비즈 니즈', "Bee's Knees", C, 'shake', 'coupe', 'none', 'lemon_twist', 'gin:60ml|lemon:22.5ml|honey:22.5ml'),
+    R('vesper', '베스퍼', 'Vesper', C, 'shake', 'martini', 'none', 'lemon_twist', 'gin:60ml|vodka:15ml|lillet_blanc:7.5ml'),
+    R('last_word', '라스트 워드', 'Last Word', C, 'shake', 'coupe', 'none', 'cherry', 'gin:22.5ml|green_chartreuse:22.5ml|maraschino:22.5ml|lime:22.5ml'),
+    R('paper_plane', '페이퍼 플레인', 'Paper Plane', M, 'shake', 'coupe', 'none', 'none', 'bourbon:22.5ml|amaro_nonino:22.5ml|aperol:22.5ml|lemon:22.5ml'),
+    R('caipirinha', '카이피리냐', 'Caipirinha', C, 'build', 'rocks', 'crushed', 'none', 'cachaca:60ml|lime_pieces:½개|sugar/simple:2티스푼', ['머들: 라임 조각과 설탕을 잔에서 먼저 으깸'], 'muddle'),
+    R('mezcal_margarita', '메즈칼 마가리타', 'Mezcal Margarita', M, 'shake', 'rocks', 'cube', 'lime_wheel', 'mezcal:50ml|cointreau:20ml|lime:25ml'),
+    R('aviation', '에비에이션', 'Aviation', C, 'shake', 'coupe', 'none', 'cherry', 'gin:45ml|maraschino:15ml|creme_de_violette:7.5ml|lemon:15ml'),
+    R('negroni_sbagliato', '네그로니 스발리아토', 'Negroni Sbagliato', C, 'build', 'wine', 'cube', 'orange_slice', 'campari:30ml|sweet_vermouth:30ml|prosecco:30ml'),
+    R('scotch_sour', '스카치 사워', 'Scotch Sour', C, 'shake', 'rocks', 'cube', 'lemon_wheel', 'scotch:50ml|lemon:25ml|simple:20ml|egg_white:1개', ['드라이 셰이크: 달걀흰자'], 'dry'),
+    R('brandy_crusta', '브랜디 크러스타', 'Brandy Crusta', C, 'shake', 'nick_nora', 'none', 'lemon_twist', 'cognac:50ml|orange_curacao:7.5ml|maraschino:7.5ml|lemon:15ml', ['림: 잔 테두리에 설탕을 미리 묻히고 긴 레몬 필을 두름'], 'rim=sugar'),
+    R('milano_torino', '밀라노 토리노', 'Milano Torino', C, 'build', 'rocks', 'big', 'orange_slice', 'campari:45ml|sweet_vermouth:45ml'),
+    R('bramble', '브램블', 'Bramble', M, 'shake', 'rocks', 'crushed', 'blackberry', 'gin:40ml|lemon:15ml|simple:10ml|creme_de_mure:15ml:drizzle', ['드리즐: 셰이킹 후 크러시드 아이스 위로 크렘 드 뮈르를 흘려 넣음']),
+    R('garibaldi', '가리발디', 'Garibaldi', C, 'build', 'highball', 'cube', 'orange_slice', 'campari:45ml|orange:120ml', ['오렌지 주스는 거품이 나도록 착즙(블렌드)해서 사용']),
+    R('cuba_libre', '쿠바 리브레', 'Cuba Libre', C, 'build', 'highball', 'cube', 'lime_wedge', 'white_rum:50ml|cola:120ml|lime:10ml'),
+    R('pina_colada', '피냐 콜라다', 'Piña Colada', C, 'shake', 'hurricane', 'crushed', 'pineapple_wedge', 'white_rum:50ml|pineapple:50ml|coconut_cream:30ml', ['원래 블렌드로도 만듦: 기법이 4종이라 셰이킹으로 처리']),
+    R('east_8_holdup', '이스트 8 홀드업', 'East 8 Hold-Up', M, 'shake', 'rocks', 'cube', 'pineapple_wedge', 'vodka:30ml|aperol:30ml|pineapple:30ml|lime:15ml|simple:10ml'),
+    R('vieux_carre', '비외 카레', 'Vieux Carré', C, 'stir', 'rocks', 'big', 'lemon_twist', 'rye:22.5ml|cognac:22.5ml|sweet_vermouth:22.5ml|benedictine:5ml|angostura:2대시'),
+    R('bellini', '벨리니', 'Bellini', C, 'build', 'flute', 'none', 'none', 'peach_puree:50ml|prosecco:100ml'),
+    R('sidecar', '사이드카', 'Sidecar', C, 'shake', 'coupe', 'none', 'orange_peel', 'cognac:50ml|cointreau:20ml|lemon:20ml'),
+    R('southside', '사우스사이드', 'Southside', C, 'shake', 'coupe', 'none', 'mint_sprig', 'gin:60ml|lime:25ml|simple:15ml|mint:6잎'),
+    R('naked_famous', '네이키드 앤 페이머스', 'Naked & Famous', M, 'shake', 'coupe', 'none', 'none', 'mezcal:22.5ml|yellow_chartreuse:22.5ml|aperol:22.5ml|lime:22.5ml'),
+    R('tommys_margarita', '토미스 마가리타', "Tommy's Margarita", M, 'shake', 'rocks', 'cube', 'lime_wheel', 'tequila:60ml|lime:30ml|agave:15ml'),
+    R('sazerac', '사제락', 'Sazerac', C, 'stir', 'rocks', 'none', 'lemon_twist', 'rye:60ml|simple:7.5ml|peychauds:3대시', ['린스: 압생트로 잔 안쪽만 적시고 따라 버린 뒤 칵테일을 따름'], 'rinse'),
+    R('martinez', '마르티네즈', 'Martinez', C, 'stir', 'nick_nora', 'none', 'orange_peel', 'old_tom_gin:45ml|sweet_vermouth:45ml|maraschino:5ml|angostura:2대시'),
+    R('hanky_panky', '행키 팽키', 'Hanky Panky', C, 'stir', 'coupe', 'none', 'orange_peel', 'gin:45ml|sweet_vermouth:45ml|fernet:7.5ml'),
+    R('ramos_gin_fizz', '라모스 진 피즈', 'Ramos Gin Fizz', C, 'shake', 'highball', 'none', 'none', 'gin:45ml|lemon:15ml|lime:15ml|simple:30ml|cream:60ml|egg_white:1개|orange_flower:3대시|soda:업:top', ['드라이 셰이크: 달걀흰자', '탑업: 셰이킹 후 잔에 따르고 소다로 거품을 밀어 올림'], 'dry'),
+    R('corpse_reviver_2', '콥스 리바이버 #2', 'Corpse Reviver #2', C, 'shake', 'coupe', 'none', 'orange_peel', 'gin:22.5ml|lillet_blanc:22.5ml|cointreau:22.5ml|lemon:22.5ml', ['린스: 압생트로 잔 안쪽만 적심'], 'rinse'),
+    R('tom_collins', '톰 콜린스', 'Tom Collins', C, 'build', 'highball', 'stick', 'orange_cherry', 'gin:45ml|lemon:30ml|simple:15ml|soda:60ml'),
+    R('cosmopolitan', '코스모폴리탄', 'Cosmopolitan', M, 'shake', 'martini', 'none', 'lemon_twist', 'citron_vodka:40ml|cointreau:15ml|cranberry:30ml|lime:15ml'),
+    R('jungle_bird', '정글 버드', 'Jungle Bird', M, 'shake', 'rocks', 'cube', 'pineapple_wedge', 'dark_rum:45ml|campari:22.5ml|pineapple:45ml|lime:15ml|simple:15ml'),
+    R('dark_n_stormy', '다크 앤 스토미', "Dark 'n' Stormy", C, 'build', 'highball', 'cube', 'lime_wedge', 'dark_rum:60ml:float|ginger_beer:100ml|lime:10ml', ['플로트: 진저비어를 먼저 붓고 다크 럼을 위에 띄움']),
+    R('hemingway_daiquiri', '헤밍웨이 다이키리', 'Hemingway Daiquiri', C, 'shake', 'coupe', 'none', 'lime_wheel', 'white_rum:60ml|maraschino:15ml|grapefruit:20ml|lime:15ml'),
+    R('el_diablo', '엘 디아블로', 'El Diablo', C, 'build', 'highball', 'cube', 'lime_wedge', 'tequila:45ml|creme_de_cassis:15ml:drizzle|lime:15ml|ginger_beer:90ml', ['플로트: 진저비어까지 부은 뒤 크렘 드 카시스를 위에 흘려 넣음']),
+    R('rob_roy', '롭 로이', 'Rob Roy', C, 'stir', 'coupe', 'none', 'cherry', 'scotch:60ml|sweet_vermouth:22.5ml|angostura:2대시'),
+    R('tuxedo', '턱시도', 'Tuxedo', C, 'stir', 'nick_nora', 'none', 'cherry', 'gin:45ml|dry_vermouth:45ml|maraschino:5ml|absinthe:2대시|orange_bitters:2대시'),
+    R('oaxaca_old_fashioned', '오악사카 올드 패션드', 'Oaxaca Old Fashioned', M, 'stir', 'rocks', 'big', 'orange_peel', 'reposado:45ml|mezcal:15ml|agave:5ml|angostura:2대시'),
+    R('gold_rush', '골드 러시', 'Gold Rush', M, 'shake', 'rocks', 'big', 'lemon_twist', 'bourbon:60ml|lemon:22.5ml|honey:22.5ml'),
+    R('trinidad_sour', '트리니다드 사워', 'Trinidad Sour', M, 'shake', 'nick_nora', 'none', 'none', 'angostura:45ml|rye:15ml|orgeat:30ml|lemon:22.5ml'),
+    R('old_cuban', '올드 쿠반', 'Old Cuban', M, 'shake', 'coupe', 'none', 'mint_sprig', 'aged_rum:45ml|lime:22.5ml|simple:30ml|mint:6잎|angostura:2대시|champagne:60ml:top', ['탑업: 셰이킹 후 잔에 따르고 샴페인으로 채움']),
+    R('breakfast_martini', '브렉퍼스트 마티니', 'Breakfast Martini', M, 'shake', 'martini', 'none', 'orange_peel', 'gin:50ml|cointreau:15ml|lemon:15ml|marmalade:1바스푼'),
+    R('french_martini', '프렌치 마티니', 'French Martini', M, 'shake', 'martini', 'none', 'raspberry', 'vodka:45ml|chambord:15ml|pineapple:45ml'),
+    R('russian_spring_punch', '러시안 스프링 펀치', 'Russian Spring Punch', M, 'shake', 'highball', 'cube', 'blackberry', 'vodka:25ml|lemon:25ml|creme_de_cassis:15ml|simple:10ml|champagne:업:top', ['탑업: 셰이킹 후 잔에 따르고 샴페인으로 채움']),
+    R('chartreuse_swizzle', '샤르트뢰즈 스위즐', 'Chartreuse Swizzle', M, 'build', 'highball', 'crushed', 'mint_sprig', 'green_chartreuse:45ml|falernum:15ml|pineapple:30ml|lime:22.5ml', ['스위즐: 크러시드 아이스 위에서 스위즐 스틱으로 비벼 섞음'], 'swizzle'),
+    R('queens_park_swizzle', '퀸즈 파크 스위즐', "Queen's Park Swizzle", C, 'build', 'highball', 'crushed', 'mint_sprig', 'demerara_rum:60ml|lime:30ml|simple:15ml|mint:8잎|angostura:4대시:drop', ['머들: 민트를 잔에서 먼저 으깸', '스위즐: 크러시드 아이스 위에서 비벼 섞음', '레이어: 비터스를 맨 위에 떨어뜨려 층을 만듦'], 'muddle swizzle'),
+    R('singapore_sling', '싱가포르 슬링', 'Singapore Sling', C, 'shake', 'hurricane', 'cube', 'pineapple_wedge', 'gin:30ml|cherry_liqueur:15ml|benedictine:7.5ml|cointreau:7.5ml|pineapple:120ml|lime:15ml|grenadine:10ml'),
+    R('mint_julep', '민트 줄렙', 'Mint Julep', C, 'build', 'julep_cup', 'crushed', 'mint_sprig', 'bourbon:60ml|mint:8잎|simple/sugar:10ml', ['머들: 민트를 잔에서 가볍게 눌러 향만 냄', '크러시드 아이스를 소복이 쌓아 올림'], 'muddle'),
+    R('irish_coffee', '아이리시 커피', 'Irish Coffee', C, 'build', 'irish_coffee', 'none', 'none', 'irish_whiskey:40ml|hot_coffee:80ml|brown_sugar:1티스푼|cream:30ml:float', ['뜨거운 음료: 잔을 데우고 얼음 없음', '플로트: 살짝 휘핑한 크림을 위에 띄움'], 'warm'),
+    R('white_russian', '화이트 러시안', 'White Russian', C, 'build', 'rocks', 'cube', 'none', 'vodka:50ml|coffee_liqueur:20ml|cream:30ml:float', ['플로트: 크림을 위에 띄움']),
+    R('black_russian', '블랙 러시안', 'Black Russian', C, 'build', 'rocks', 'cube', 'none', 'vodka:50ml|coffee_liqueur:20ml'),
+    R('godfather', '갓파더', 'Godfather', C, 'build', 'rocks', 'rock', 'none', 'scotch:35ml|amaretto:35ml'),
+    R('rusty_nail', '러스티 네일', 'Rusty Nail', C, 'build', 'rocks', 'rock', 'lemon_twist', 'scotch:45ml|drambuie:25ml'),
+    R('long_island', '롱 아일랜드 아이스티', 'Long Island Iced Tea', C, 'build', 'highball', 'cube', 'lemon_wheel', 'vodka:15ml|gin:15ml|white_rum:15ml|tequila:15ml|cointreau:15ml|lemon:25ml|cola:업'),
+    R('tequila_sunrise', '테킬라 선라이즈', 'Tequila Sunrise', C, 'build', 'highball', 'cube', 'orange_cherry', 'tequila:45ml|orange:90ml|grenadine:15ml:sink', ['싱크: 그레나딘을 마지막에 부어 바닥에 가라앉힘']),
+    R('painkiller', '페인킬러', 'Painkiller', C, 'shake', 'tiki_mug', 'crushed', 'nutmeg', 'dark_rum:60ml|pineapple:120ml|orange:30ml|coconut_cream:30ml'),
+    R('mimosa', '미모사', 'Mimosa', C, 'build', 'flute', 'none', 'none', 'champagne:75ml|orange:75ml'),
+    R('kir_royale', '키르 로얄', 'Kir Royale', C, 'build', 'flute', 'none', 'none', 'champagne:90ml|creme_de_cassis:10ml'),
+    R('hugo_spritz', '휴고 스프리츠', 'Hugo Spritz', M, 'build', 'wine', 'cube', 'mint_sprig', 'elderflower:20ml|prosecco:90ml|soda:30ml|mint:6잎|lime_pieces:2조각'),
+    R('brooklyn', '브루클린', 'Brooklyn', C, 'stir', 'coupe', 'none', 'cherry', 'rye:60ml|dry_vermouth:30ml|maraschino:7.5ml|amer_picon:7.5ml'),
+    R('bijou', '비쥬', 'Bijou', C, 'stir', 'nick_nora', 'none', 'cherry', 'gin:30ml|sweet_vermouth:30ml|green_chartreuse:30ml|orange_bitters:1대시'),
+    R('white_lady', '화이트 레이디', 'White Lady', C, 'shake', 'coupe', 'none', 'none', 'gin:40ml|cointreau:30ml|lemon:20ml'),
+    R('pegu_club', '페구 클럽', 'Pegu Club', C, 'shake', 'coupe', 'none', 'lime_wheel', 'gin:45ml|orange_curacao:22.5ml|lime:15ml|angostura:1대시|orange_bitters:1대시'),
+    R('20th_century', '20세기', '20th Century', C, 'shake', 'coupe', 'none', 'lemon_twist', 'gin:45ml|lillet_blanc:22.5ml|cacao_white:15ml|lemon:15ml'),
+    R('jack_rose', '잭 로즈', 'Jack Rose', C, 'shake', 'coupe', 'none', 'none', 'applejack:45ml|lemon:22.5ml|grenadine:15ml'),
+    R('brandy_alexander', '브랜디 알렉산더', 'Brandy Alexander', C, 'shake', 'coupe', 'none', 'nutmeg', 'cognac:30ml|cacao_dark:30ml|cream:30ml'),
+    R('grasshopper', '그래스호퍼', 'Grasshopper', C, 'shake', 'coupe', 'none', 'mint_sprig', 'menthe_green:30ml|cacao_white:30ml|cream:30ml'),
+    R('stinger', '스팅어', 'Stinger', C, 'stir', 'coupe', 'none', 'none', 'cognac:50ml|menthe_white:20ml'),
+    R('lemon_drop', '레몬 드롭', 'Lemon Drop', C, 'shake', 'martini', 'none', 'lemon_twist', 'vodka:45ml|cointreau:15ml|lemon:30ml|simple:15ml', ['림: 잔 테두리에 설탕을 미리 묻힘'], 'rim=sugar'),
+    R('sex_on_the_beach', '섹스 온 더 비치', 'Sex on the Beach', M, 'build', 'highball', 'cube', 'orange_slice', 'vodka:40ml|peach_schnapps:20ml|orange:40ml|cranberry:40ml'),
+    R('hurricane', '허리케인', 'Hurricane', C, 'shake', 'hurricane', 'cube', 'orange_cherry', 'white_rum:50ml|dark_rum:50ml|passion_syrup:30ml|lime:15ml|orange:30ml|grenadine:10ml'),
+    R('fitzgerald', '피츠제럴드', 'Fitzgerald', M, 'shake', 'rocks', 'cube', 'lemon_wheel', 'gin:45ml|lemon:22.5ml|simple:22.5ml|angostura:2대시'),
+    R('spicy_margarita', '스파이시 마가리타', 'Spicy Margarita', M, 'shake', 'rocks', 'cube', 'jalapeno_slice', 'tequila:50ml|jalapeno:2조각|cointreau:15ml|lime:25ml', ['머들: 할라피뇨를 셰이커에서 먼저 으깸', '림: 잔 테두리에 칠리 솔트를 미리 묻힘'], 'muddle rim=chili_salt'),
+    R('siesta', '시에스타', 'Siesta', M, 'shake', 'coupe', 'none', 'grapefruit_twist', 'tequila:45ml|campari:15ml|grapefruit:22.5ml|lime:15ml|simple:15ml')
+  ];
+
+  /* 영업·직급
+   * 일당 = 기본급 + 그날 만족도 총합(5잔 점수 합, 최대 500) × 점당 급여
+   * 경험치 = 그날 만족도 총합. 진급 경험치를 채우면 진급 테스트 응시 가능 */
+  const career = {
+    perDay: 5,
+    ranks: [
+      { id: 'rookie', name: '신입', base: 30000, rate: 100, promo: { xp: 1000, count: 3, avg: 90 } },
+      { id: 'junior', name: '주니어', base: 45000, rate: 120, promo: { xp: 2000, count: 5, avg: 90 } },
+      { id: 'senior', name: '시니어', base: 60000, rate: 150, promo: { xp: 3500, count: 8, avg: 85 } },
+      { id: 'head', name: '헤드', base: 80000, rate: 180, promo: { xp: 5000, count: 10, avg: 85 } },
+      { id: 'manager', name: '매니저', base: 100000, rate: 200, promo: null }
+    ]
+  };
+
+  const data = { version: 6, groups: G, ingredients: ING, twins, glasses, ices, vessels, methods, rims, procs, styles, garnishes, recipes, career };
+  if (typeof module !== 'undefined' && module.exports) module.exports = data;
+  else root.BAR_DATA = data;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* 게임 규칙: 주문 생성, 재료 보기 만들기, 미니게임 판정, 채점. DOM에 의존하지 않는 순수 로직 */
+(function (root) {
+  const D = (typeof module !== 'undefined' && module.exports) ? require('./data.js') : root.BAR_DATA;
+  const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
+  const ING = byId(D.ingredients), RECIPE = byId(D.recipes);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  /* 손님 인내심(초): 재료 단계가 많을수록 넉넉하게 */
+  function patienceFor(recipe) { return 40 + 7 * recipe.steps.length; }
+
+  /* 전 메뉴에서 무작위 주문. 직전 메뉴와 exclude에 든 메뉴는 나오지 않음 */
+  function pickOrder(prevId, rng = Math.random, exclude = []) {
+    let pool = D.recipes.filter((r) => r.id !== prevId && !exclude.includes(r.id));
+    if (!pool.length) pool = D.recipes.filter((r) => r.id !== prevId);
+    return pool[Math.floor(rng() * pool.length)];
+  }
+
+  /* ---------- 영업·직급 ---------- */
+  const RANKS = D.career.ranks;
+  function wageFor(rankIdx, satisfaction) {
+    const r = RANKS[rankIdx];
+    return { base: r.base, bonus: Math.round(satisfaction * r.rate), total: r.base + Math.round(satisfaction * r.rate) };
+  }
+  /* 하루 마감: 급여·경험치 반영한 새 상태를 돌려준다 (원본은 바꾸지 않음) */
+  function closeDay(c) {
+    const satisfaction = c.dayScores.reduce((s, x) => s + x, 0);
+    const wage = wageFor(c.rank, satisfaction);
+    const next = { ...c, day: c.day + 1, dayScores: [], money: c.money + wage.total, xp: c.xp + satisfaction, testLock: false };
+    return { next, satisfaction, wage, gainedXp: satisfaction };
+  }
+  function canTakeTest(c) {
+    const p = RANKS[c.rank].promo;
+    return !!p && c.xp >= p.xp && !c.testLock && c.dayScores.length === 0;
+  }
+  /* 진급 테스트 판정: 평균 점수가 기준 이상이면 합격, 남는 경험치는 이월 */
+  function judgeTest(c, scores) {
+    const p = RANKS[c.rank].promo;
+    const avg = scores.reduce((s, x) => s + x, 0) / scores.length;
+    const pass = avg >= p.avg;
+    const next = pass ? { ...c, rank: c.rank + 1, xp: c.xp - p.xp, testLock: false } : { ...c, testLock: true };
+    return { pass, avg: Math.round(avg * 10) / 10, next };
+  }
+
+  function shuffle(a, rng) {
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+  const twinOf = (id) => (D.twins.find((t) => t.includes(id)) || []).filter((x) => x !== id);
+
+  /* 재료 단계마다 보기 4개: 정답 1 + 같은 계열 오답 3.
+   * 이 레시피의 다른 재료와 사실상 같은 재료(twins)는 오답으로 내지 않는다 */
+  function buildChoices(recipe, rng = Math.random, n = 4) {
+    const inRecipe = new Set(recipe.steps.flatMap((s) => [s.ing, ...s.alts]));
+    return recipe.steps.map(({ ing }) => {
+      const banned = new Set([...inRecipe, ...twinOf(ing)]);
+      const same = D.ingredients.filter((x) => x.group === ING[ing].group && !banned.has(x.id));
+      let wrong = shuffle(same.map((x) => x.id), rng).slice(0, n - 1);
+      if (wrong.length < n - 1) {
+        const rest = D.ingredients.filter((x) => !banned.has(x.id) && !wrong.includes(x.id));
+        wrong = wrong.concat(shuffle(rest.map((x) => x.id), rng).slice(0, n - 1 - wrong.length));
+      }
+      return shuffle([ing, ...wrong], rng);
+    });
+  }
+
+  /* 미니게임 판정 → 0~1 */
+  const minigame = {
+    shake: (hits, total = 4) => clamp(hits / total, 0, 1),
+    // 게이지 값 v(0~1)가 목표 c에서 ±0.06 이내면 만점
+    gauge: (v, c = 0.7) => { const d = Math.abs(v - c); return d <= 0.06 ? 1 : clamp(1 - (d - 0.06) / 0.25, 0, 1); },
+    // 쓰로잉: 여러 번 던진 게이지 판정의 평균
+    throw: (vals, c = 0.7) => vals.length ? vals.reduce((s, v) => s + minigame.gauge(v, c), 0) / vals.length : 0,
+    build: () => 1,
+    // 머들: 3초 동안 7~10회가 적당. 덜 하면 향이 덜 나고, 너무 하면 쓴맛
+    muddle: (n) => (n >= 7 && n <= 10) ? 1 : n < 7 ? clamp(n / 7, 0, 1) : clamp(1 - (n - 10) * 0.15, 0, 1),
+    // 스위즐: 3초 동안 좌우 번갈아 비빈 횟수, 12회면 만점
+    swizzle: (alternations) => clamp(alternations / 12, 0, 1)
+  };
+
+  /* 공정 채점 항목. 필요한 공정을 했는지, 필요 없는 공정을 하지 않았는지를 본다.
+   * 둘 다 해당 없으면 항목에서 빠진다.
+   * d = { proc:{muddle:q, dry:q, swizzle:q}, rim, rinse, warm, styles:[] } */
+  const PROC_NAMES = { muddle: '머들', dry: '드라이 셰이크', swizzle: '스위즐', rim: '림', rinse: '린스', warm: '잔 데우기' };
+  function procItems(recipe, d) {
+    const P = recipe.proc, items = [], done = d.proc || {};
+    for (const k of ['muddle', 'dry', 'swizzle']) {
+      const need = !!P[k], did = done[k] != null;
+      if (need || did) items.push({ key: k, label: PROC_NAMES[k], need, did, credit: need && did ? clamp(done[k], 0, 1) : 0, q: done[k] });
+    }
+    const needRim = P.rim || 'none', rim = d.rim || 'none';
+    if (needRim !== 'none' || rim !== 'none') items.push({ key: 'rim', label: '림', need: needRim, did: rim, credit: needRim === rim ? 1 : 0 });
+    for (const k of ['rinse', 'warm']) {
+      if (P[k] || d[k]) items.push({ key: k, label: PROC_NAMES[k], need: !!P[k], did: !!d[k], credit: !!P[k] === !!d[k] ? 1 : 0 });
+    }
+    recipe.steps.forEach((s, i) => {
+      if (!s.top) return;
+      const got = (d.styles || [])[i] || null;
+      items.push({ key: 'style', step: i, label: '마무리 방식', need: s.style, did: got, credit: got === s.style ? 1 : 0 });
+    });
+    return items;
+  }
+
+  /* 단계 정답 여부: 대체 재료(alts)도 정답 */
+  function isRight(step, id) { return !!id && (id === step.ing || step.alts.includes(id)); }
+
+  function starsFor(total) { return total >= 90 ? 5 : total >= 75 ? 4 : total >= 60 ? 3 : total >= 40 ? 2 : 1; }
+
+  /* 채점: 재료 50 + 기법 30 + 공정 15 + 속도 5.
+   * 잔·얼음·가니쉬는 손님 취향 주문이 들어올 예정이라 점수에서 제외 (결과 화면에 참고로만 표시)
+   * drink = { method, methodQ(0~1), picks:[단계별 고른 재료 id], proc, rim, rinse, warm, styles } */
+  function scoreDrink(recipe, drink, patienceFrac) {
+    const picks = drink.picks || [];
+    const correct = recipe.steps.filter((s, i) => isRight(s, picks[i])).length;
+    const comp = 50 * correct / recipe.steps.length;
+    const method = drink.method === recipe.method ? 30 * clamp(drink.methodQ ?? 0, 0, 1) : 0;
+    const items = procItems(recipe, drink);
+    const proc = items.length ? 15 * items.reduce((s, x) => s + x.credit, 0) / items.length : 15;
+    const speed = 5 * clamp(patienceFrac, 0, 1);
+    const parts = [
+      { key: 'comp', label: '재료', score: comp, max: 50 },
+      { key: 'method', label: '기법', score: method, max: 30 },
+      { key: 'proc', label: '공정', score: proc, max: 15 },
+      { key: 'speed', label: '속도', score: speed, max: 5 }
+    ].map((p) => ({ ...p, score: Math.round(p.score * 10) / 10 }));
+    const total = Math.round(parts.reduce((s, p) => s + p.score, 0));
+    return { total, stars: starsFor(total), parts, correct, items };
+  }
+
+  const api = { patienceFor, pickOrder, buildChoices, minigame, scoreDrink, procItems, isRight, starsFor, RANKS, wageFor, closeDay, canTakeTest, judgeTest, ING, RECIPE, data: D };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.BarEngine = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* 가니쉬 그림. 각 그림은 원점(0,0) 기준으로 그리고, mode에 따라 잔 위 놓이는 자리가 정해진다.
+ *   hang  : 잔 테두리에 걸침 (웨지, 휠, 슬라이스)
+ *   drape : 테두리에 늘어뜨림 (트위스트)
+ *   float : 음료 표면에 띄움 (필, 체리, 커피콩, 넛멕 …)
+ *   stand : 잔 안에서 위로 꽂음 (민트 가지, 셀러리, 픽에 꽂은 올리브)
+ *   rim   : 잔 테두리에 묻힘 (솔트·슈거 림) */
+(function (root) {
+  const PITH = '#fffbe8';
+  const CITRUS = { lime: ['#5f9e2a', '#cfe68a'], lemon: ['#e2bb17', '#f7ec9a'], orange: ['#e8801a', '#f8b54a'], grapefruit: ['#e07a50', '#f6a7a0'] };
+  const f = (n) => Math.round(n * 10) / 10;
+
+  function wheel([peel, flesh], r = 12) {
+    let s = `<circle r="${r}" fill="${flesh}" stroke="${peel}" stroke-width="2.6"/><circle r="${r - 2.2}" fill="none" stroke="${PITH}" stroke-width=".9"/>`;
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; s += `<line x2="${f((r - 2.6) * Math.cos(a))}" y2="${f((r - 2.6) * Math.sin(a))}" stroke="${PITH}" stroke-width=".8"/>`; }
+    return s + `<circle r="1.4" fill="${PITH}"/><line x1="0" y1="${r - 4}" x2="0" y2="${r + 1.5}" stroke="rgba(0,0,0,.45)" stroke-width="1.2"/>`;
+  }
+  function halfWheel([peel, flesh], r = 13) {
+    let s = `<path d="M${-r} 0 A${r} ${r} 0 0 0 ${r} 0 Z" fill="${flesh}" stroke="${peel}" stroke-width="2.6" stroke-linejoin="round"/>`
+      + `<path d="M${-(r - 2.2)} 0.4 A${r - 2.2} ${r - 2.2} 0 0 0 ${r - 2.2} 0.4" fill="none" stroke="${PITH}" stroke-width=".9"/>`;
+    for (let i = 1; i < 4; i++) { const a = i * Math.PI / 4; s += `<line x2="${f((r - 2.6) * Math.cos(a))}" y2="${f((r - 2.6) * Math.sin(a))}" stroke="${PITH}" stroke-width=".8"/>`; }
+    return s;
+  }
+  function wedge([peel, flesh]) {
+    return `<path d="M0 9 L-11 -5 A14 14 0 0 1 11 -5 Z" fill="${flesh}" stroke="${peel}" stroke-width="1" stroke-linejoin="round"/>`
+      + `<path d="M-11 -5 A14 14 0 0 1 11 -5" fill="none" stroke="${peel}" stroke-width="3.6" stroke-linecap="round"/>`
+      + `<path d="M-9.5 -3.6 A12 12 0 0 1 9.5 -3.6" fill="none" stroke="${PITH}" stroke-width=".9"/>`
+      + `<path d="M0 8 L-4 -7 M0 8 L4 -7" stroke="${PITH}" stroke-width=".8"/>`;
+  }
+  function twist([peel, flesh]) {
+    const d = 'M-12 -9 C -3 -17, 6 -3, -1 1 C -8 5, 1 15, 11 9';
+    return `<path d="${d}" fill="none" stroke="${peel}" stroke-width="4.6" stroke-linecap="round"/>`
+      + `<path d="${d}" fill="none" stroke="${flesh}" stroke-width="1.3" stroke-linecap="round" opacity=".85"/>`;
+  }
+  function peel([pc]) {
+    let s = `<g transform="rotate(-18)"><path d="M-14 0 Q-12 -6 0 -6 Q12 -6 14 0 Q12 6 0 6 Q-12 6 -14 0 Z" fill="${pc}" stroke="rgba(0,0,0,.25)" stroke-width=".8"/>`
+      + `<path d="M-11 0 Q-9 -3.6 0 -3.6 Q9 -3.6 11 0" fill="none" stroke="rgba(255,255,255,.4)" stroke-width=".8"/>`;
+    [[-7, 1], [-3, -2], [2, 2], [6, -1], [9, 2], [-9, -1]].forEach(([x, y]) => { s += `<circle cx="${x}" cy="${y}" r=".7" fill="rgba(0,0,0,.25)"/>`; });
+    return s + '</g>';
+  }
+  const cherry = (dx = 0, dy = 0) => `<g transform="translate(${dx} ${dy})"><path d="M0 -4 Q 2 -14 9 -18" stroke="#5a7a2a" stroke-width="1.6" fill="none" stroke-linecap="round"/>`
+    + `<circle cy="2" r="6.5" fill="#a3102a"/><circle cx="-2.4" cy="-0.6" r="1.8" fill="rgba(255,255,255,.55)"/></g>`;
+  const pick = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#d9b98a" stroke-width="1.6" stroke-linecap="round"/>`;
+  function leaf(cx, cy, rot, len, fill) {
+    return `<g transform="translate(${cx} ${cy}) rotate(${rot})"><path d="M0 0 Q ${len / 2} ${-len / 3} ${len} 0 Q ${len / 2} ${len / 3} 0 0 Z" fill="${fill}"/>`
+      + `<line x2="${len * 0.9}" stroke="rgba(255,255,255,.35)" stroke-width=".7"/></g>`;
+  }
+  function berry(color, hi) {
+    let s = ''; [[0, -6], [-4, -3], [4, -3], [-5, 2], [0, 1], [5, 2], [-3, 6], [3, 6]].forEach(([x, y]) => {
+      s += `<circle cx="${x}" cy="${y}" r="2.9" fill="${color}"/><circle cx="${x - 0.9}" cy="${y - 0.9}" r=".8" fill="${hi}"/>`;
+    });
+    return s;
+  }
+  function rimGrains(x0, x1, y, colors) {
+    let s = ''; const n = Math.max(8, Math.round((x1 - x0) / 2.2));
+    for (let i = 0; i <= n; i++) {
+      const x = x0 + ((x1 - x0) * i) / n;
+      s += `<circle cx="${f(x)}" cy="${f(y - 1 + (i % 3) * 0.9)}" r="${1 + (i % 2) * 0.5}" fill="${colors[i % colors.length]}"/>`;
+    }
+    return s;
+  }
+
+  const ART = {
+    lime_wedge: { mode: 'hang', art: () => wedge(CITRUS.lime) },
+    lime_wheel: { mode: 'hang', art: () => wheel(CITRUS.lime) },
+    lemon_wheel: { mode: 'hang', art: () => wheel(CITRUS.lemon) },
+    grapefruit_wedge: { mode: 'hang', art: () => wedge(CITRUS.grapefruit) },
+    orange_slice: { mode: 'hang', art: () => halfWheel(CITRUS.orange) },
+    orange_cherry: { mode: 'hang', art: () => halfWheel(CITRUS.orange) + pick(-12, -10, 4, 6) + cherry(-7, -6) },
+    pineapple_wedge: { mode: 'hang', art: () => `<path d="M0 10 L-11 -5 Q0 -10 11 -5 Z" fill="#f3d15a" stroke="#c99a2a" stroke-width="1"/>`
+      + `<path d="M-11 -5 Q0 -10 11 -5" fill="none" stroke="#9a6a1a" stroke-width="3.4" stroke-dasharray="2 1.4"/>`
+      + leaf(-2, -8, -110, 12, '#4f8a2a') + leaf(1, -8, -70, 13, '#3f7a22') + leaf(0, -8, -90, 15, '#5a9a32') },
+    jalapeno_slice: { mode: 'hang', art: () => `<circle r="9" fill="#3a8a2a"/><circle r="6.6" fill="#d8e8a8"/><circle r="2.4" fill="#eef4d0" stroke="#b8cc80" stroke-width=".6"/>`
+      + [0, 72, 144, 216, 288].map((a) => `<ellipse cx="${f(4.2 * Math.cos(a * Math.PI / 180))}" cy="${f(4.2 * Math.sin(a * Math.PI / 180))}" rx="1.1" ry=".7" fill="#fffbe8"/>`).join('') },
+    lemon_twist: { mode: 'drape', art: () => twist(CITRUS.lemon) },
+    grapefruit_twist: { mode: 'drape', art: () => twist(CITRUS.grapefruit) },
+    orange_peel: { mode: 'float', art: () => peel(CITRUS.orange) },
+    cherry: { mode: 'float', art: () => cherry(0, -3) },
+    raspberry: { mode: 'float', art: () => berry('#c2185b', 'rgba(255,255,255,.5)') },
+    blackberry: { mode: 'float', art: () => berry('#2a0a24', 'rgba(255,255,255,.35)') },
+    coffee_beans: { mode: 'float', art: () => [-8, 0, 8].map((x, i) => `<g transform="translate(${x} ${i === 1 ? -2 : 0}) rotate(${i * 25 - 25})"><ellipse rx="3.6" ry="4.8" fill="#4a2812"/><path d="M0 -3.6 Q1.6 0 0 3.6" fill="none" stroke="#1e0e05" stroke-width=".9"/></g>`).join('') },
+    basil_leaf: { mode: 'float', art: () => `<path d="M-13 0 Q -2 -11 13 0 Q -2 11 -13 0 Z" fill="#3f8a3a"/><path d="M-12 0 H11 M-4 0 L1 -5 M-4 0 L1 5 M3 0 L7 -4 M3 0 L7 4" stroke="rgba(255,255,255,.35)" stroke-width=".7" fill="none"/>` },
+    passionfruit_half: { mode: 'float', art: () => {
+      let s = '<ellipse rx="12" ry="7" fill="#5a2350"/><ellipse rx="9.6" ry="5.2" fill="#f2b632"/>';
+      [[-5, -1], [-2, 2], [1, -2], [4, 1], [6, -1], [-6, 2], [2, 3], [-1, -3]].forEach(([x, y]) => { s += `<ellipse cx="${x}" cy="${y}" rx="1" ry=".7" fill="#1e140a"/>`; });
+      return s;
+    } },
+    nutmeg: { mode: 'float', art: () => { let s = ''; for (let i = 0; i < 22; i++) s += `<circle cx="${f(-16 + ((i * 37) % 33))}" cy="${f(-2 + ((i * 13) % 5))}" r="${0.7 + (i % 3) * 0.3}" fill="#8a5a2a"/>`; return s; } },
+    olive: { mode: 'stand', art: () => pick(-2, 10, 10, -28) + [[1, -2], [5, -13]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="4.8" ry="6" fill="#7d8a2e" transform="rotate(18 ${x} ${y})"/><circle cx="${x + 1.2}" cy="${y - 3.4}" r="1.6" fill="#c0301c"/>`).join('') },
+    candied_ginger: { mode: 'stand', art: () => pick(-2, 10, 9, -28) + `<rect x="-1" y="-20" width="11" height="11" rx="2.5" fill="#e0b25a" transform="rotate(14 4.5 -14.5)"/>`
+      + [[1, -17], [5, -14], [8, -18], [3, -11], [7, -11]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".7" fill="#fffbe8"/>`).join('') },
+    mint_sprig: { mode: 'stand', art: () => `<path d="M0 10 Q 1 -6 0 -24" stroke="#2f6a2a" stroke-width="1.6" fill="none"/>`
+      + leaf(0, -2, -150, 11, '#4c9a4a') + leaf(0, -5, -30, 11, '#58a656') + leaf(0, -12, -145, 10, '#58a656') + leaf(0, -15, -35, 10, '#4c9a4a')
+      + leaf(0, -21, -120, 8, '#62b260') + leaf(0, -22, -60, 8, '#4c9a4a') },
+    celery: { mode: 'stand', art: () => `<rect x="-3.2" y="-28" width="6.4" height="38" rx="2.4" fill="#a6d070"/><path d="M-1.2 -26 V8 M1.4 -26 V8" stroke="#7aa848" stroke-width=".7"/>`
+      + leaf(0, -28, -130, 9, '#5f9a32') + leaf(0, -28, -50, 9, '#6aa83a') + leaf(0, -29, -90, 10, '#5f9a32') },
+    salt_rim: { mode: 'rim', grains: ['#ffffff', '#e6e6e6', '#f6f6f6'] },
+    sugar_rim: { mode: 'rim', grains: ['#fff2d6', '#ffffff', '#f3dfb4'] },
+    chili_salt_rim: { mode: 'rim', grains: ['#e05a3a', '#ffffff', '#b8321c', '#f4f4f4'] },
+    none: { mode: 'none', art: () => '' }
+  };
+
+  /* 잔 위에 올리기. g = 잔 모양 정보 {top, bot, rx:[좌,우]}, surface = 음료 표면 y (없으면 null) */
+  function onGlass(id, g, surface) {
+    const a = ART[id]; if (!a || a.mode === 'none') return '';
+    if (a.mode === 'rim') return rimGrains(g.rx[0], g.rx[1], g.top, a.grains);
+    const at = (x, y, s = 1) => `<g transform="translate(${f(x)} ${f(y)}) scale(${s})">${a.art()}</g>`;
+    const H = g.bot - g.top;
+    if (a.mode === 'hang') return at(g.rx[1] - 6, g.top - 2, 1.25);
+    if (a.mode === 'drape') return at(g.rx[1] - 8, g.top + 4, 1.25);
+    if (a.mode === 'stand') return at(g.rx[1] - 18, g.top + Math.min(14, H * 0.4), 1.3);
+    const y = surface != null ? Math.max(g.top + 4, surface) : g.top + H * 0.3;
+    return at(60, y, 1.1);
+  }
+
+  /* 선택 타일용 아이콘 */
+  function icon(id) {
+    const a = ART[id]; if (!a) return '';
+    if (a.mode === 'none') return '<svg viewBox="-20 -20 40 40" class="gicon" aria-hidden="true"><circle r="10" fill="none" stroke="rgba(236,228,214,.5)" stroke-dasharray="3 3"/></svg>';
+    if (a.mode === 'rim') return `<svg viewBox="-20 -20 40 40" class="gicon" aria-hidden="true"><path d="M-17 -2 H17 M-17 -2 L-11 14 H11 L17 -2" fill="none" stroke="rgba(236,228,214,.7)" stroke-width="1.6"/>${rimGrains(-17, 17, -2, a.grains)}</svg>`;
+    const vb = a.mode === 'stand' ? '-20 -32 40 44' : '-20 -20 40 40';
+    return `<svg viewBox="${vb}" class="gicon" aria-hidden="true">${a.art()}</svg>`;
+  }
+
+  /* 림(솔트·슈거·칠리 솔트)을 잔 테두리에 그리기. type = 'salt' | 'sugar' | 'chili_salt' */
+  function rimOnGlass(type, g) {
+    const a = ART[type + '_rim']; if (!a) return '';
+    return rimGrains(g.rx[0], g.rx[1], g.top, a.grains);
+  }
+
+  root.GarnishArt = { ART, onGlass, rimOnGlass, icon };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* 화면과 조작. 규칙·채점은 engine.js, 데이터는 data.js, 가니쉬 그림은 garnish.js
+ * 메이킹 순서
+ *   셰이킹·스터·쓰로잉: 기법 → 재료(+추가 공정) → 메이킹 → 잔(+잔 준비) → 얼음 → [마무리] → 가니쉬 → 제공
+ *   빌드:               기법 → 잔(+잔 준비) → 얼음 → 재료(+추가 공정) → 메이킹 → [마무리] → 가니쉬 → 제공
+ *   추가 공정 = 머들·드라이 셰이크·스위즐, 잔 준비 = 림·린스·잔 데우기, 마무리 = 메이킹 후 넣는 재료와 넣는 방식 */
+(function () {
+  const E = window.BarEngine, D = E.data;
+  const byId = (l) => Object.fromEntries(l.map((x) => [x.id, x]));
+  const ING = E.ING, GL = byId(D.glasses), IC = byId(D.ices), VE = byId(D.vessels), GA = byId(D.garnishes), ME = byId(D.methods), RC = E.RECIPE;
+  const RIM = byId(D.rims), PR = byId(D.procs), STY = byId(D.styles);
+  const $ = (s) => document.querySelector(s);
+  const KEY = 'lastorder.career.v1';
+  const PER_DAY = D.career.perDay;
+  const won = (n) => '₩' + Math.round(n).toLocaleString('ko-KR');
+
+  const CUSTOMERS = ['퇴근길 회사원', '단골 김 선생', '신혼부부', '대학원생', '출장 온 손님', '재즈 피아니스트',
+    '첫 데이트 커플', '칵테일 유튜버', '은퇴한 선장', '야간 근무 간호사', '동네 꽃집 사장', '여행 온 배낭객'];
+  const LINES = ['{c} 한 잔 주세요.', '{c} 부탁해요.', '오늘은 {c} 마실래요.', '{c} 하나 주세요.', '음… {c}, 될까요?', '{c}요. 천천히 하셔도 돼요.'];
+  const HUES = ['#d4a74f', '#c97b5a', '#8fb5a0', '#b9a3d0', '#e0b48a', '#9cb6d8'];
+
+  const S = {
+    order: null, customer: null, line: '', hue: HUES[0], prevId: null,
+    patience: 0, patienceMax: 1, running: false,
+    step: 'method', method: null, choices: [], picks: [], made: false, methodQ: 0, glass: null, ice: null, garnish: null,
+    proc: {}, rim: 'none', rinse: false, warm: false, styles: [],
+    mg: null, bookOpen: false, bookId: null, bookQuery: '',
+    lastScore: 0,
+    // 영업 기록 (브라우저에 저장). dayScores = 오늘 만든 잔의 점수
+    // book = 칵테일별 기록 {id: {served, best, practice, practiceBest}}, history = 지난 영업일, tests = 진급 테스트 기록
+    career: { day: 1, dayScores: [], rank: 0, xp: 0, money: 0, testLock: false, started: false, book: {}, history: [], tests: [] },
+    // 진급 테스트 진행 중이면 { count, avg, scores, used }
+    test: null,
+    // 연습 중이면 연습하는 레시피 id. 시간 제한 없음, 영업 기록에 들어가지 않음
+    practice: null,
+    // 랭킹 도전 중이면 { scores, used, names }. 10잔 합계로 겨룸, 영업 기록에 들어가지 않음
+    ranked: null,
+    hubTab: 'home', hubQuery: '', hubMethod: 'all'
+  };
+  const RANKED_COUNT = 10;
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* 메이킹 후 넣는 재료(:top)가 있으면 잔에 담은 뒤 '마무리' 단계가 생긴다 */
+  function stepsFor(method) {
+    const fin = S.order && S.order.steps.some((s) => s.top) ? [['finish', '마무리']] : [];
+    return method === 'build'
+      ? [['method', '기법'], ['glass', '잔'], ['ice', '얼음'], ['pour', '재료'], ['make', '메이킹'], ...fin, ['garnish', '가니쉬']]
+      : [['method', '기법'], ['pour', '재료'], ['make', '메이킹'], ['glass', '잔'], ['ice', '얼음'], ...fin, ['garnish', '가니쉬']];
+  }
+  /* 지금 단계(재료 / 마무리)에서 고를 재료 단계 번호들 */
+  const phaseIdx = (top) => S.order.steps.map((s, i) => (s.top === top ? i : -1)).filter((i) => i >= 0);
+  const filled = () => S.picks.filter(Boolean).length;
+  function nextStep() {
+    const st = stepsFor(S.method), i = st.findIndex(([k]) => k === S.step);
+    S.step = st[Math.min(i + 1, st.length - 1)][0];
+  }
+
+  /* ---------- 저장 (브라우저 로컬, 실패해도 게임은 진행) ---------- */
+  function load() {
+    try { const v = JSON.parse(localStorage.getItem(KEY)); if (v) Object.assign(S.career, v); } catch (e) { /* 저장소 없음 */ }
+    const c = S.career; c.book = c.book || {}; c.history = c.history || []; c.tests = c.tests || [];
+    c.rankBest = c.rankBest || 0; c.nick = c.nick || '';
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S.career)); } catch (e) { /* 저장소 없음 */ } }
+
+  /* ---------- 잔·용기 그리기 ---------- */
+  const stem = (y) => (st) => `<path d="M60 ${y} V148 M38 152 Q60 144 82 152" fill="none" stroke="${st}" stroke-width="2.5" stroke-linecap="round"/>`;
+  const base = (d) => (st) => `<path d="${d}" fill="rgba(236,228,214,.12)" stroke="${st}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  const none = () => '';
+  const SH = {
+    highball: { p: 'M34 18 H86 V148 H34 Z', top: 18, bot: 148, rx: [34, 86], cap: 330, extra: base('M34 148 H86 V155 H34 Z') },
+    rocks: { p: 'M24 66 H96 L93 146 H27 Z', top: 66, bot: 146, rx: [24, 96], cap: 260, extra: base('M27 146 H93 L92 155 H28 Z') },
+    coupe: { p: 'M12 46 H108 Q104 92 60 94 Q16 92 12 46 Z', top: 46, bot: 94, rx: [12, 108], cap: 170, extra: stem(94) },
+    martini: { p: 'M10 30 H110 L60 88 Z', top: 30, bot: 88, rx: [10, 110], cap: 170, extra: stem(88) },
+    nick_nora: { p: 'M32 40 H88 Q88 84 60 92 Q32 84 32 40 Z', top: 40, bot: 92, rx: [32, 88], cap: 150, extra: stem(92) },
+    flute: { p: 'M44 6 H76 Q78 70 60 98 Q42 70 44 6 Z', top: 6, bot: 98, rx: [44, 76], cap: 180, extra: stem(98) },
+    wine: { p: 'M30 18 H90 Q96 74 60 94 Q24 74 30 18 Z', top: 18, bot: 94, rx: [30, 90], cap: 380, extra: stem(94) },
+    margarita: { p: 'M8 36 H112 Q100 62 72 66 Q74 86 60 92 Q46 86 48 66 Q20 62 8 36 Z', top: 36, bot: 92, rx: [8, 112], cap: 240, extra: stem(92) },
+    copper_mug: { p: 'M28 44 H92 L90 148 H30 Z', top: 44, bot: 148, rx: [28, 92], cap: 360, tone: 'copper',
+      extra: (st) => `<path d="M92 64 Q116 66 113 96 Q110 122 91 122" fill="none" stroke="${st}" stroke-width="5" stroke-linecap="round"/>` },
+    hurricane: { p: 'M36 18 H84 Q78 50 90 90 Q96 130 72 140 H48 Q24 130 30 90 Q42 50 36 18 Z', top: 18, bot: 140, rx: [36, 84], cap: 420,
+      extra: (st) => `<path d="M60 140 V148 M38 152 Q60 144 82 152" fill="none" stroke="${st}" stroke-width="2.5" stroke-linecap="round"/>` },
+    tiki_mug: { p: 'M30 28 H90 L86 150 H34 Z', top: 28, bot: 150, rx: [30, 90], cap: 420, tone: 'tiki',
+      extra: (st) => `<path d="M42 70 H54 M66 70 H78 M48 96 Q60 106 72 96 M44 120 H76" fill="none" stroke="${st}" stroke-width="3" stroke-linecap="round"/>` },
+    julep_cup: { p: 'M30 48 H90 L84 146 H36 Z', top: 48, bot: 146, rx: [30, 90], cap: 300, tone: 'steel', extra: base('M36 146 H84 L86 155 H34 Z') },
+    irish_coffee: { p: 'M32 28 H88 Q90 98 60 104 Q30 98 32 28 Z', top: 28, bot: 104, rx: [32, 88], cap: 240,
+      extra: (st) => `<path d="M88 42 Q106 44 104 66 Q102 86 84 88" fill="none" stroke="${st}" stroke-width="4" stroke-linecap="round"/>${stem(104)(st)}` },
+    /* 용기 */
+    shaker: { p: 'M32 62 H88 L80 150 H40 Z', top: 62, bot: 150, rx: [32, 88], cap: 500, tone: 'steel',
+      extra: (st) => `<path d="M36 62 L42 30 H78 L84 62 Z" fill="rgba(190,196,202,.16)" stroke="${st}" stroke-width="2.5" stroke-linejoin="round"/>`
+        + `<rect x="50" y="14" width="20" height="16" rx="5" fill="rgba(190,196,202,.16)" stroke="${st}" stroke-width="2.5"/>` },
+    mixing_glass: { p: 'M28 34 H92 L88 150 H32 Z', top: 34, bot: 150, rx: [28, 92], cap: 550,
+      extra: (st) => `<path d="M28 34 L22 28" stroke="${st}" stroke-width="2.5" stroke-linecap="round"/><path d="M40 60 V140 M80 60 V140" stroke="rgba(236,228,214,.18)" stroke-width="2"/>` },
+    boston: { p: 'M26 52 H94 L84 150 H36 Z', top: 52, bot: 150, rx: [26, 94], cap: 650, tone: 'steel', extra: none }
+  };
+  const TONE = { copper: '#c87533', steel: '#aeb4ba', tiki: '#c08040' };
+
+  /* 얼음 종류별 그림 (잔 안쪽 좌표) */
+  function iceSVG(type, g) {
+    const H = g.bot - g.top, cube = (cx, cy, s, rot, rx = 4) => `<rect x="${cx - s / 2}" y="${cy - s / 2}" width="${s}" height="${s}" rx="${rx}" transform="rotate(${rot} ${cx} ${cy})" fill="rgba(255,255,255,.26)" stroke="rgba(255,255,255,.65)" stroke-width="1.2"/>`;
+    if (type === 'cube') return cube(45, g.bot - H * 0.2, 20, 12) + cube(69, g.bot - H * 0.3, 20, -10) + cube(57, g.bot - H * 0.5, 20, 20);
+    if (type === 'stick') return `<rect x="50" y="${g.top + H * 0.15}" width="20" height="${H * 0.8}" rx="4" fill="rgba(255,255,255,.26)" stroke="rgba(255,255,255,.65)" stroke-width="1.2"/>`;
+    if (type === 'big') return cube(60, g.bot - Math.min(26, H * 0.4), Math.min(46, H * 0.7), 4, 3);
+    if (type === 'rock') { const cy = g.bot - Math.min(26, H * 0.4), r = Math.min(24, H * 0.36); return `<path d="M${60 - r} ${cy} L${60 - r * 0.5} ${cy - r * 0.9} L${60 + r * 0.6} ${cy - r} L${60 + r} ${cy - r * 0.1} L${60 + r * 0.5} ${cy + r * 0.9} L${60 - r * 0.7} ${cy + r * 0.8} Z" fill="rgba(255,255,255,.24)" stroke="rgba(255,255,255,.65)" stroke-width="1.2"/>`; }
+    if (type === 'crushed') {
+      let s = ''; for (let i = 0; i < 26; i++) { const x = g.rx[0] + 6 + ((i * 37) % (g.rx[1] - g.rx[0] - 12)), y = g.bot - 4 - ((i * 53) % Math.max(10, H * 0.8)); s += `<circle cx="${x}" cy="${y}" r="${3 + (i % 3)}" fill="rgba(255,255,255,.3)" stroke="rgba(255,255,255,.55)" stroke-width=".8"/>`; }
+      return s;
+    }
+    return '';
+  }
+
+  let uid = 0;
+  function vesselSVG(id, o = {}) {
+    const g = SH[id], cid = 'gc' + (++uid), H = g.bot - g.top;
+    const st = TONE[g.tone] || 'rgba(236,228,214,.78)';
+    let inner = '', surface = null;
+    if (o.total > 0 && o.color) {
+      const frac = Math.min(0.94, (o.total / g.cap) * 1.15);
+      const y = g.bot - frac * H; surface = y;
+      inner += `<rect x="0" y="${y}" width="120" height="${g.bot - y + 6}" fill="${o.color}" opacity="${g.tone ? 0.6 : 0.9}"/>`
+        + `<rect x="0" y="${y}" width="120" height="2" fill="rgba(255,255,255,.35)"/>`;
+    }
+    if (o.ice) inner += iceSVG(o.ice, g);
+    const gar = (o.rim ? window.GarnishArt.rimOnGlass(o.rim, g) : '') + (o.garnish ? window.GarnishArt.onGlass(o.garnish, g, surface) : '');
+    const steam = o.warm ? [44, 60, 76].map((x, i) => `<path d="M${x} ${g.top - 4} q -5 -7 0 -13 q 5 -6 0 -13" fill="none" stroke="rgba(236,228,214,.45)" stroke-width="1.6" stroke-linecap="round" opacity="${0.9 - i * 0.15}"/>`).join('') : '';
+    const bodyFill = g.tone ? 'rgba(190,196,202,.12)' : 'rgba(255,255,255,.05)';
+    return `<svg viewBox="0 -30 120 190" class="${o.cls || ''}" aria-hidden="true"><defs><clipPath id="${cid}"><path d="${g.p}"/></clipPath></defs>`
+      + `<path d="${g.p}" fill="${bodyFill}"/><g clip-path="url(#${cid})">${inner}</g>`
+      + `<path d="${g.p}" fill="none" stroke="${st}" stroke-width="2.5" stroke-linejoin="round"/>${g.extra(st)}${gar}${steam}</svg>`;
+  }
+
+  /* ---------- 액체 (그림용, 양은 점수와 무관) ---------- */
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const VIS = { spirit: 45, liqueur: 20, aperitif: 30, juice: 30, syrup: 15, sparkling: 90, other: 25 };
+  function liquid() {
+    let r = 0, g = 0, b = 0, w = 0;
+    for (const id of S.picks) {
+      if (!id) continue;
+      const amt = VIS[ING[id].group] || 0; if (!amt) continue;
+      const c = hex(ING[id].color); r += c[0] * amt; g += c[1] * amt; b += c[2] * amt; w += amt;
+    }
+    return { total: w, color: w ? `rgb(${Math.round(r / w)},${Math.round(g / w)},${Math.round(b / w)})` : null };
+  }
+
+  /* ---------- 주문 ---------- */
+  function newOrder(forced) {
+    const r = forced || E.pickOrder(S.prevId, Math.random, S.test ? S.test.used : S.ranked ? S.ranked.used : []);
+    S.order = r; S.prevId = r.id;
+    if (S.ranked) {
+      S.ranked.used.push(r.id);
+      S.customer = '랭킹 심사위원';
+      S.line = `랭킹 도전 ${S.ranked.scores.length + 1}/${RANKED_COUNT}. {c} 부탁합니다.`;
+      S.hue = '#b9a3d0';
+    } else if (S.practice) {
+      S.customer = '연습';
+      S.line = '{c} 연습입니다. 시간 제한은 없어요.';
+      S.hue = '#8fb5a0';
+    } else if (S.test) {
+      S.test.used.push(r.id);
+      S.customer = '점장';
+      S.line = `진급 테스트 ${S.test.scores.length + 1}번째. {c} 만들어 보세요.`;
+      S.hue = '#e0664f';
+    } else {
+      S.customer = CUSTOMERS[Math.floor(Math.random() * CUSTOMERS.length)];
+      S.line = LINES[Math.floor(Math.random() * LINES.length)];
+      S.hue = HUES[Math.floor(Math.random() * HUES.length)];
+    }
+    S.patienceMax = S.patience = E.patienceFor(r);
+    S.choices = E.buildChoices(r);
+    resetDrink();
+    S.bookId = r.id;
+  }
+  function resetDrink() {
+    Object.assign(S, { step: 'method', method: null, picks: [], made: false, methodQ: 0, glass: null, ice: null, garnish: null, mg: null,
+      proc: {}, rim: 'none', rinse: false, warm: false, styles: [] });
+  }
+
+  /* ---------- 렌더 ---------- */
+  function renderStats() {
+    const c = S.career, rank = E.RANKS[c.rank], p = rank.promo;
+    $('#brandRank').textContent = `COCKTAIL BAR · ${rank.name} 바텐더`;
+    const rs = S.ranked ? S.ranked.scores.reduce((s, x) => s + x, 0) : 0;
+    $('#stats').innerHTML = S.ranked ? `<b class="rank-on">랭킹 ${Math.min(S.ranked.scores.length + 1, RANKED_COUNT)}/${RANKED_COUNT}</b><br>${rs}점`
+      : S.practice ? '<b class="practice-on">연습 모드</b><br>시간 제한 없음'
+      : S.test ? `<b class="test-on">진급 테스트</b><br>${Math.min(S.test.scores.length + 1, S.test.count)}/${S.test.count}잔`
+      : `${c.day}일차 · ${Math.min(c.dayScores.length + 1, PER_DAY)}/${PER_DAY}잔<br>${won(c.money)}`;
+    const bar = $('#careerBar');
+    bar.classList.toggle('practice', !!S.practice);
+    if (S.practice) { bar.classList.remove('ready'); bar.innerHTML = '<span>연습 중</span><span></span><span class="n"><b>메인으로 ›</b></span>'; return; }
+    bar.classList.toggle('ranking', !!S.ranked);
+    if (S.ranked) { bar.classList.remove('ready'); bar.innerHTML = `<span>랭킹 도전</span><span class="xp"><i style="width:${(S.ranked.scores.length / RANKED_COUNT) * 100}%"></i></span><span class="n">${rs} / ${RANKED_COUNT * 100}</span>`; return; }
+    if (!p) { bar.innerHTML = `<span>최고 직급 <b>${rank.name}</b></span><span class="xp"><i style="width:100%"></i></span><span class="n">MAX</span>`; return; }
+    const ready = E.canTakeTest(c) && !S.test;
+    bar.classList.toggle('ready', ready);
+    bar.innerHTML = `<span>${ready ? '진급 테스트 응시 가능' : `${E.RANKS[c.rank + 1].name}까지`}</span>`
+      + `<span class="xp"><i style="width:${Math.min(100, (c.xp / p.xp) * 100)}%"></i></span>`
+      + `<span class="n">${Math.min(c.xp, p.xp).toLocaleString('ko-KR')}/${p.xp.toLocaleString('ko-KR')}</span>`;
+  }
+  function renderCustomer(enter) {
+    const el = $('#customer');
+    const said = S.line.replace('{c}', `<b>${S.order.name}</b>`);
+    el.innerHTML = `<div class="avatar" style="background:${S.hue}">${S.customer[0]}</div>
+      <div class="order"><div class="who">${S.customer}</div><div class="bubble">${said}</div>
+      <div class="patience" aria-label="손님 인내심"><i id="pbar"></i></div></div>`;
+    if (enter) { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); }
+    updatePatience();
+  }
+  function updatePatience() {
+    const b = $('#pbar'); if (!b) return;
+    const f = Math.max(0, S.patience / S.patienceMax);
+    b.style.transform = `scaleX(${f})`;
+    b.style.background = f > 0.5 ? 'var(--good)' : f > 0.25 ? 'var(--warn)' : 'var(--bad)';
+  }
+
+  const total = () => S.order.steps.length;
+  function stageHint() {
+    const v = S.method && ME[S.method].vessel;
+    return {
+      method: '어떤 기법으로 만들까요?',
+      glass: S.method === 'build' ? '빌드할 잔을 고르세요' : '따라 낼 잔을 고르세요',
+      ice: '얼음을 고르세요',
+      pour: v ? `${VE[v].name}에 재료를 담으세요` : '잔에 재료를 담으세요',
+      finish: '잔 위에 마무리 재료를 더하세요',
+      make: `${ME[S.method]?.name || ''} 시작`,
+      garnish: '가니쉬를 올리고 제공하세요'
+    }[S.step] || '';
+  }
+  function buildStage() {
+    $('#stage').innerHTML = `<div class="hint" id="sHint"></div><div class="count" id="sCount" hidden></div><div class="tag" id="sTag" hidden></div>
+      <div class="glass-wrap" id="sGlass"></div><div class="chips" id="sChips"></div>`;
+  }
+  /* 작업대에 무엇을 보여줄지: 빌드는 잔, 그 외에는 메이킹이 끝나 잔을 고르기 전까지 용기 */
+  function stageObject() {
+    if (!S.method) return null;
+    const v = ME[S.method].vessel;
+    if (!v) return S.glass;
+    return S.made && S.glass ? S.glass : v;
+  }
+  /* 셰이커·믹싱 글라스의 얼음: 드라이 셰이크나 머들이 필요한 칵테일은 그 공정을 마친 뒤에 얼음을 넣는다 */
+  function vesselIce() {
+    const P = S.order.proc;
+    return (P.dry && S.proc.dry == null) || (P.muddle && S.proc.muddle == null) ? null : 'cube';
+  }
+  function renderStage() {
+    $('#sHint').textContent = stageHint();
+    const cnt = $('#sCount');
+    cnt.hidden = !S.method;
+    cnt.innerHTML = `재료 <b>${filled()}</b>/${total()}`;
+    const tag = $('#sTag'), doneProcs = Object.keys(S.proc).map((k) => PR[k].name);
+    const tags = [...doneProcs, ...(S.made ? [ME[S.method].name] : [])];
+    tag.hidden = !tags.length;
+    tag.textContent = `${tags.join(' · ')} 완료`;
+    $('#sChips').innerHTML = S.picks.filter(Boolean).map((id) => `<span class="chip">${ING[id].name}</span>`).join('');
+    const obj = stageObject(), lq = liquid(), isGlass = obj && GL[obj];
+    $('#sGlass').innerHTML = obj
+      ? vesselSVG(obj, { total: lq.total, color: lq.color, ice: isGlass ? S.ice : vesselIce(), garnish: isGlass ? S.garnish : null,
+        rim: isGlass ? S.rim : null, warm: isGlass && S.warm, cls: 'big' })
+      : '<div style="color:var(--muted);font-size:13px">빈 작업대</div>';
+  }
+
+  function stepBar() {
+    const st = stepsFor(S.method), idx = st.findIndex(([k]) => k === S.step);
+    return `<div class="steps">${st.map(([k, n], i) => `<span class="${i < idx ? 'done' : i === idx ? 'now' : ''}">${n}</span>`).join('')}
+      <button class="btn-dump" data-act="dump" type="button">버리기</button></div>`;
+  }
+  function renderPanel() {
+    let body = '', actions = '';
+    if (S.step === 'method') {
+      body = `<div class="title">기법을 고르세요. 기법에 따라 재료를 담는 곳이 정해집니다.</div><div class="grid g2">${D.methods.map((m) =>
+        `<button class="tile big-choice" data-act="method" data-id="${m.id}" type="button">${m.name}<small>${m.desc}</small></button>`).join('')}</div>`;
+    } else if (S.step === 'glass' && !S.glass) {
+      body = `<div class="title">잔을 고르세요</div><div class="grid">${D.glasses.map((g) =>
+        `<button class="tile" data-act="glass" data-id="${g.id}" type="button">${vesselSVG(g.id)}<span>${g.name}</span></button>`).join('')}</div>`;
+    } else if (S.step === 'glass') {
+      const P = S.order.proc;
+      const opt = (act, v, on, label, icon = '') => `<button class="opt ${on ? 'sel' : ''}" data-act="${act}" data-v="${v}" type="button">${icon}<span>${label}</span></button>`;
+      body = `<div class="pour-head"><span>잔 준비 · ${GL[S.glass].name}</span><button class="link" data-act="reglass" type="button">잔 다시 고르기</button></div>
+        <p class="title">이 칵테일은 잔을 준비하는 공정이 있어요.</p>
+        ${P.rim ? `<div class="prep"><b>림</b><div class="opts">${D.rims.map((r) => opt('rim', r.id, S.rim === r.id, r.name, r.id === 'none' ? '' : window.GarnishArt.icon(r.id + '_rim'))).join('')}</div></div>` : ''}
+        ${P.rinse ? `<div class="prep"><b>린스</b><div class="opts">${opt('rinse', 0, !S.rinse, '안 함')}${opt('rinse', 1, S.rinse, '압생트 린스')}</div></div>` : ''}
+        ${P.warm ? `<div class="prep"><b>잔 데우기</b><div class="opts">${opt('warm', 0, !S.warm, '안 함')}${opt('warm', 1, S.warm, '뜨거운 물로 데우기')}</div></div>` : ''}`;
+      actions = `<div class="actions"><button class="btn-main" data-act="glassDone" type="button">다음: 얼음</button></div>`;
+    } else if (S.step === 'ice') {
+      body = `<div class="title">얼음을 고르세요</div><div class="grid">${D.ices.map((i) =>
+        `<button class="tile" data-act="ice" data-id="${i.id}" type="button">${S.glass ? vesselSVG(S.glass, { ice: i.id }) : ''}<span>${i.name}</span></button>`).join('')}</div>`;
+    } else if (S.step === 'pour' || S.step === 'finish') {
+      const fin = S.step === 'finish', idx = phaseIdx(fin), next = idx.find((i) => !S.picks[i]), n = filled(), N = total();
+      const styleFor = fin ? idx.find((i) => S.picks[i] && !S.styles[i]) : undefined;
+      if (styleFor !== undefined) {
+        body = `<div class="pour-head"><span>${ING[S.picks[styleFor]].name}, 어떻게 넣을까요?</span><span class="counter">${n}/${N}</span></div>
+          <div class="grid g2">${D.styles.map((s) => `<button class="tile big-choice" data-act="style" data-idx="${styleFor}" data-id="${s.id}" type="button">${s.name}<small>${s.desc}</small></button>`).join('')}</div>`;
+      } else if (next !== undefined) {
+        body = `<div class="pour-head"><span>${fin ? '마무리 · ' : ''}${n + 1}번째 재료</span><span class="counter">${n}/${N}</span></div>
+          <div class="grid g2">${S.choices[next].map((id) => { const i = ING[id];
+            return `<button class="bottle" data-act="pick" data-idx="${next}" data-id="${id}" type="button"><div class="b" style="background:${i.color}"></div><span>${i.name}</span><small>${D.groups[i.group]}</small></button>`; }).join('')}</div>`;
+      } else {
+        const left = N - n;
+        body = `<div class="pour-head"><span>${fin ? '마무리까지 끝났어요' : '지금 담을 재료를 모두 담았어요'}</span><span class="counter ${left ? '' : 'done'}">${n}/${N}</span></div>`
+          + (left ? `<p class="title">남은 ${left}개는 메이킹 후 잔에 따른 다음 마무리 단계에서 넣어요.</p>` : '')
+          + (fin || !extraProcs().length ? '' : `<p class="title">이 칵테일은 메이킹 전에 추가 공정이 있어요.</p>
+            <div class="grid g2">${extraProcs().map((x) => { const q = S.proc[x.id];
+              return `<button class="tile big-choice ${q != null ? 'sel' : ''}" data-act="proc" data-id="${x.id}" type="button" ${q != null ? 'disabled' : ''}>${x.name}<small>${q != null ? `완료 · ${Math.round(q * 100)}%` : x.desc}</small></button>`; }).join('')}</div>`);
+        actions = `<div class="actions"><button class="btn-main" data-act="${fin ? 'toGarnish' : 'toMake'}" type="button">${fin ? '가니쉬 고르기' : '메이킹 시작'}</button></div>`;
+      }
+    } else if (S.step === 'garnish') {
+      body = `<div class="title">마무리 가니쉬</div><div class="grid">${D.garnishes.map((g) =>
+        `<button class="tile ${S.garnish === g.id ? 'sel' : ''}" data-act="garnish" data-id="${g.id}" type="button">`
+        + `${window.GarnishArt.icon(g.id)}<span>${g.name}</span></button>`).join('')}</div>`;
+      actions = `<div class="actions"><button class="btn-main" data-act="serve" type="button" ${S.garnish ? '' : 'disabled'}>제공하기</button></div>`;
+    }
+    $('#panel').innerHTML = stepBar() + `<div class="body" id="pBody">${body}</div>` + actions;
+  }
+  function renderAll() { renderStats(); renderStage(); renderPanel(); }
+
+  /* ---------- 모달 ---------- */
+  function openModal(html, onClick) {
+    const root = $('#modalRoot');
+    root.innerHTML = `<div class="modal"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+    root.onclick = onClick || null;
+  }
+  function closeModal() { $('#modalRoot').innerHTML = ''; $('#modalRoot').onclick = null; }
+
+
+  /* ---------- 영업 마감 ---------- */
+  function showDaySummary() {
+    const before = S.career, scores = before.dayScores.slice(), kicked = isKicked(before);
+    const { next, satisfaction, wage, gainedXp } = E.closeDay(before);
+    next.history = [{ day: before.day, rank: before.rank, scores, satisfaction, wage: wage.total, kicked }, ...(before.history || [])].slice(0, 60);
+    S.career = next; save(); renderStats();
+    const rank = E.RANKS[next.rank], p = rank.promo, ready = E.canTakeTest(next);
+    openModal(`<h2>${before.day}일차 ${kicked ? '영업 조기 종료' : '영업 마감'}</h2>
+      ${kicked ? `<p class="kick">두 잔 연속 ${KICK_SCORE}점 미만으로, 오늘은 메이킹 섹션에서 쫓겨났습니다. ${scores.length}잔까지 만든 만큼만 급여와 경험치를 받아요.</p>` : ''}
+      <div class="day-list">${scores.map((s, i) => `<div><span>${i + 1}잔째</span><span class="stars-s">${'★'.repeat(E.starsFor(s))}</span><b>${s}</b></div>`).join('')}</div>
+      <div class="ledger">
+        <div><span>만족도 총합</span><b>${satisfaction} / ${scores.length * 100}</b></div>
+        <div><span>기본급 (${rank.name})</span><span>${won(wage.base)}</span></div>
+        <div><span>만족도 수당 (점당 ${won(E.RANKS[before.rank].rate)})</span><span>${won(wage.bonus)}</span></div>
+        <div class="sum"><span>오늘 급여</span><b>${won(wage.total)}</b></div>
+        <div><span>누적 급여</span><span>${won(next.money)}</span></div>
+        <div><span>경험치</span><span>+${gainedXp}${p ? ` · ${Math.min(next.xp, p.xp).toLocaleString('ko-KR')}/${p.xp.toLocaleString('ko-KR')}` : ''}</span></div>
+      </div>
+      ${ready ? `<p class="promo-note">경험치를 모두 채웠어요. <b>${E.RANKS[next.rank + 1].name}</b> 진급 테스트를 볼 수 있습니다: 칵테일 ${p.count}잔, 평균 ${p.avg}점 이상.</p>` : ''}
+      ${ready ? '<button class="btn-main" data-act="testIntro" type="button">진급 테스트 보기</button>' : ''}
+      <button class="${ready ? 'btn-ghost' : 'btn-main'}" data-act="toHub" type="button">메인으로</button>`, (e) => {
+      if (e.target.closest('[data-act="testIntro"]')) showTestIntro();
+      else if (e.target.closest('[data-act="toHub"]')) { closeModal(); goHub('home'); }
+    });
+  }
+
+  /* ---------- 진급 테스트 ---------- */
+  function showTestIntro() {
+    const c = S.career, p = E.RANKS[c.rank].promo, to = E.RANKS[c.rank + 1].name;
+    openModal(`<h2>${to} 진급 테스트</h2>
+      <p>점장이 무작위로 고른 칵테일 <b>${p.count}잔</b>을 만듭니다. 평균 <b>${p.avg}점 이상</b>이면 ${to}(으)로 진급해요.</p>
+      <p class="muted">테스트 중에는 급여가 나오지 않아요. 떨어지면 하루 더 영업한 뒤 다시 볼 수 있습니다. 합격하면 남은 경험치는 다음 직급으로 넘어가요.</p>
+      <button class="btn-main" data-act="testStart" type="button">테스트 시작</button>
+      <button class="btn-ghost" data-act="testLater" type="button">다음에 보기</button>`, (e) => {
+      if (e.target.closest('[data-act="testStart"]')) { closeModal(); hideHub(); S.careerPaused = false; S.practice = null; S.test = { count: p.count, avg: p.avg, scores: [], used: [] }; startRound(); }
+      else if (e.target.closest('[data-act="testLater"]')) {
+        closeModal();
+        if (S.careerPaused) { S.careerPaused = false; S.running = true; } else goHub('home');
+      }
+    });
+  }
+  function showTestResult() {
+    const t = S.test, from = E.RANKS[S.career.rank].name;
+    const { pass, avg, next } = E.judgeTest(S.career, t.scores);
+    next.tests = [{ day: S.career.day, to: E.RANKS[S.career.rank + 1].name, avg, pass }, ...(S.career.tests || [])].slice(0, 30);
+    S.career = next; S.test = null; save(); renderStats();
+    const to = E.RANKS[next.rank].name;
+    openModal(`<h2>${pass ? `${to} 진급!` : '진급 테스트 불합격'}</h2>
+      <div class="total"><b>${avg}</b> / 기준 ${t.avg}점</div>
+      <div class="day-list">${t.scores.map((s, i) => `<div><span>${i + 1}잔째</span><span class="stars-s">${'★'.repeat(E.starsFor(s))}</span><b>${s}</b></div>`).join('')}</div>
+      <p class="muted">${pass ? `이제 ${to} 바텐더예요. 기본급과 점당 수당이 올랐습니다 (기본급 ${won(E.RANKS[next.rank].base)}, 점당 ${won(E.RANKS[next.rank].rate)}).` : `${from} 바텐더로 하루 더 영업한 뒤 다시 응시할 수 있어요.`}</p>
+      <button class="btn-main" data-act="toHub" type="button">메인으로</button>`, (e) => {
+      if (e.target.closest('[data-act="toHub"]')) { closeModal(); goHub('home'); }
+    });
+  }
+  function showCareer() {
+    const c = S.career, rank = E.RANKS[c.rank], p = rank.promo;
+    const rows = E.RANKS.map((r, i) => `<tr class="${i === c.rank ? 'cur' : ''}"><th>${r.name}</th><td class="num">${won(r.base)}</td><td class="num">${won(r.rate)}</td>`
+      + `<td>${r.promo ? `EXP ${r.promo.xp.toLocaleString('ko-KR')} · ${r.promo.count}잔 평균 ${r.promo.avg}+` : '–'}</td></tr>`).join('');
+    const ready = E.canTakeTest(c) && !S.test;
+    const why = !p ? '최고 직급이에요.' : S.test ? '테스트 진행 중이에요.' : c.xp < p.xp ? `진급 테스트까지 경험치 ${(p.xp - c.xp).toLocaleString('ko-KR')} 남았어요.`
+      : c.testLock ? '테스트에 떨어져서 하루 더 영업한 뒤 다시 볼 수 있어요.' : c.dayScores.length ? '오늘 영업을 마친 뒤에 응시할 수 있어요.' : '';
+    openModal(`<h2>${rank.name} 바텐더</h2>
+      <p class="muted">${c.day}일차 · 누적 급여 ${won(c.money)}</p>
+      <div class="cmp-wrap"><table class="cmp"><thead><tr><th>직급</th><th class="num">기본급</th><th class="num">점당</th><th>진급 조건</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${why ? `<p class="muted">${why}</p>` : ''}
+      ${ready ? '<button class="btn-main" data-act="testIntro" type="button">진급 테스트 보기</button>' : ''}
+      <button class="${ready ? 'btn-ghost' : 'btn-main'}" data-act="closeCareer" type="button">닫기</button>`, (e) => {
+      if (e.target.closest('[data-act="testIntro"]')) { S.running = false; showTestIntro(); }
+      else if (e.target.closest('[data-act="closeCareer"]') || e.target.classList.contains('modal')) { closeModal(); S.running = !!S.order && S.careerPaused; S.careerPaused = false; }
+    });
+  }
+
+  /* 레시피북 */
+  function recipeCard(r, cur) {
+    return `<div class="rcard ${cur ? 'cur' : ''}"><h3>${r.name}<small>${r.en}</small></h3>
+      <div class="rmeta"><span>${ME[r.method].name}</span><span>${GL[r.glass].name} 잔</span><span>${IC[r.ice].name}</span><span>${GA[r.garnish].name}</span></div>
+      ${procTags(r).length ? `<div class="rmeta proc">${procTags(r).map((x) => `<span>${x}</span>`).join('')}</div>` : ''}
+      <ol>${r.steps.map((s) => `<li>${ING[s.ing].name} <span style="color:var(--muted)">${s.amt}</span>${s.alts.length ? ` <span style="color:var(--muted)">(${s.alts.map((a) => ING[a].name).join(', ')}도 가능)</span>` : ''}${s.top ? ` <span class="late">마무리 · ${STY[s.style].name}</span>` : ''}</li>`).join('')}</ol>
+      ${r.special.length ? `<ul class="notes">${r.special.map((n) => `<li>${n}</li>`).join('')}</ul>` : ''}</div>`;
+  }
+  function procTags(r) {
+    const P = r.proc, out = [];
+    if (P.rim) out.push(RIM[P.rim].name);
+    if (P.rinse) out.push('압생트 린스');
+    if (P.warm) out.push('잔 데우기');
+    ['muddle', 'dry', 'swizzle'].forEach((k) => { if (P[k]) out.push(PR[k].name); });
+    return out;
+  }
+  /* 이 칵테일에 필요한 공정만 화면에 보여준다 */
+  const needsPrep = () => { const P = S.order.proc; return !!(P.rim || P.rinse || P.warm); };
+  const extraProcs = () => D.procs.filter((x) => S.order.proc[x.id]);
+  function bookList() {
+    const q = S.bookQuery.trim().toLowerCase();
+    const list = D.recipes.filter((x) => !q || x.name.includes(q) || x.en.toLowerCase().includes(q));
+    return list.length
+      ? list.map((x) => `<button type="button" data-book="${x.id}" class="${x.id === S.bookId ? 'on' : ''}">${x.name}</button>`).join('')
+      : '<span class="muted">찾는 칵테일이 없어요</span>';
+  }
+  function renderBook() {
+    const r = RC[S.bookId] || S.order;
+    openModal(`<h2>레시피북</h2>
+      ${S.running && !S.practice ? '<div class="drain">펼쳐 둔 동안 손님 인내심이 1.5배 빨리 줄어요</div>' : ''}
+      <div id="bookCard">${recipeCard(r, r.id === S.order.id)}</div>
+      <input class="search" id="bookSearch" type="search" placeholder="칵테일 이름 검색 (한글·영문)" value="${S.bookQuery}">
+      <div class="rlist" id="bookList">${bookList()}</div>
+      <button class="btn-main" data-act="closeBook" type="button">덮기</button>`, (e) => {
+      const b = e.target.closest('[data-book]');
+      if (b) {
+        S.bookId = b.dataset.book;
+        $('#bookCard').innerHTML = recipeCard(RC[S.bookId], S.bookId === S.order.id);
+        $('#bookList').innerHTML = bookList();
+        $('.sheet').scrollTop = 0;
+        return;
+      }
+      if (e.target.closest('[data-act="closeBook"]') || e.target.classList.contains('modal')) { S.bookOpen = false; closeModal(); }
+    });
+    $('#bookSearch').addEventListener('input', (e) => { S.bookQuery = e.target.value; $('#bookList').innerHTML = bookList(); });
+  }
+
+  /* ---------- 메이킹 미니게임 ---------- */
+  /* kind: 메이킹 기법(build·shake·stir·throw) 또는 추가 공정(muddle·dry·swizzle)
+   * play: timing = 왕복 커서 탭, gauge = 누르고 떼기, mash = 연타, swizzle = 좌우 번갈아 탭, tap = 한 번 */
+  const MG = {
+    build: { name: '빌드', how: '바스푼으로 잔 안을 가볍게 한 번 저어 주세요.', pad: '탭', play: 'tap' },
+    shake: { name: '셰이킹', how: '커서가 초록 구간에 들어올 때 탭하세요. 4번 흔듭니다.', pad: '여기를 탭', play: 'timing', taps: 4 },
+    stir: { name: '스터', how: '꾹 누르고 있으면 희석이 진행됩니다. 초록 구간에서 손을 떼세요.', pad: '꾹 누르기', play: 'gauge', rate: 0.33, times: 1 },
+    throw: { name: '쓰로잉', how: '꾹 누르면 틴을 벌리며 높이 던집니다. 초록 구간에서 떼세요. 3번 던집니다.', pad: '꾹 누르기', play: 'gauge', rate: 0.55, times: 3 },
+    muddle: { name: '머들', how: '3초 동안 연타해 재료를 으깨세요. 7~10번이 적당하고, 너무 많이 하면 쓴맛이 나요.', pad: '연타!', play: 'mash' },
+    dry: { name: '드라이 셰이크', how: '얼음 없이 흔들어 거품을 냅니다. 커서가 초록 구간에 들어올 때 3번 탭하세요.', pad: '여기를 탭', play: 'timing', taps: 3 },
+    swizzle: { name: '스위즐', how: '3초 동안 왼쪽과 오른쪽을 번갈아 탭해 스위즐 스틱을 비비세요.', play: 'swizzle' }
+  };
+  /* ---------- 메이킹 모션 ----------
+   * 미니게임 화면 위쪽에 도구와 용기를 그리고, 조작에 맞춰 움직인다.
+   *   셰이킹·드라이 셰이크: 셰이커가 계속 흔들림 / 스터: 누르는 동안 바스푼이 원을 그림
+   *   쓰로잉: 누르는 동안 위 틴이 올라가며 물줄기가 길어짐 / 빌드: 탭하면 바스푼이 두 바퀴
+   *   머들: 탭마다 머들러가 내려찍음 / 스위즐: 좌우 탭에 맞춰 스틱이 비틀림 */
+  function artVessel(kind) {
+    const v = ME[S.method] && ME[S.method].vessel;
+    if (kind === 'shake' || kind === 'dry') return 'shaker';
+    if (kind === 'stir') return 'mixing_glass';
+    if (kind === 'muddle') return v || S.glass || 'rocks';
+    return S.glass || v || 'highball';
+  }
+  function mgArt(kind) {
+    const lq = liquid();
+    if (kind === 'throw') {
+      return `<div class="mg-art throw" id="mgArt" style="--v:0;--liq:${lq.color || 'rgba(236,228,214,.6)'}">
+        <div class="tin top"></div><div class="stream"></div><div class="tin bot"><i></i><b></b><b></b><b></b></div></div>`;
+    }
+    const vid = artVessel(kind), g = SH[vid], isGlass = !!GL[vid];
+    // 셰이커·믹싱 글라스에는 큐브 얼음. 드라이 셰이크와 머들은 얼음을 넣기 전이라 비워 둔다
+    const ice = isGlass ? S.ice : (kind === 'dry' || kind === 'muddle') ? null : 'cube';
+    const vessel = vesselSVG(vid, { total: lq.total, color: lq.color, ice, rim: isGlass ? S.rim : null });
+    const deep = g.bot - 8;
+    let tool = '';
+    if (kind === 'stir' || kind === 'build') tool = `<g class="tool spoon"><line x1="60" y1="-26" x2="60" y2="${deep}" stroke="#cfd3d8" stroke-width="2.6" stroke-linecap="round"/>`
+      + `<path d="M60 -10 q 3 4 0 8 q -3 4 0 8 q 3 4 0 8" fill="none" stroke="#9aa0a6" stroke-width="1.4"/><circle cx="60" cy="-26" r="3.4" fill="#cfd3d8"/></g>`;
+    if (kind === 'muddle') tool = `<g class="tool muddler"><rect x="53" y="${g.top - 70}" width="14" height="${Math.min(110, deep - g.top + 60)}" rx="6" fill="#c8a06a" stroke="#8a6a3a" stroke-width="1.2"/>`
+      + `<rect x="51" y="${g.top - 70 + Math.min(110, deep - g.top + 60) - 10}" width="18" height="10" rx="3" fill="#2a2a2a"/></g>`;
+    if (kind === 'swizzle') tool = `<g class="tool stick"><line x1="60" y1="-26" x2="60" y2="${deep}" stroke="#d9b98a" stroke-width="3" stroke-linecap="round"/>`
+      + [0, 72, 144, 216, 288].map((a) => `<line x1="60" y1="${deep}" x2="${(60 + 9 * Math.cos(a * Math.PI / 180)).toFixed(1)}" y2="${(deep + 3 * Math.sin(a * Math.PI / 180)).toFixed(1)}" stroke="#d9b98a" stroke-width="2.2" stroke-linecap="round"/>`).join('') + '</g>';
+    const shaking = kind === 'shake' || kind === 'dry' ? ' shaking' : '';
+    return `<div class="mg-art" id="mgArt"><div class="v${shaking}">${vessel}<svg viewBox="0 -30 120 190" aria-hidden="true">${tool}</svg></div></div>`;
+  }
+  /* 같은 애니메이션을 연달아 다시 재생 */
+  function replay(el, cls) { if (!el) return; el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); }
+
+  function openMinigame(kind, onDone) {
+    const c = MG[kind];
+    S.mg = { kind, c, onDone, t: 0, pos: 0, hits: 0, taps: 0, v: 0, holding: false, vals: [], count: 0, last: null, started: false, done: false };
+    let meter = '';
+    if (c.play === 'timing') meter = `<div class="meter"><div class="zone" style="left:38%;width:24%"></div><div class="cur" id="mgCur"></div></div>`;
+    if (c.play === 'gauge') meter = `<div class="meter"><div class="bar" id="mgBar" style="width:0"></div><div class="zone" style="left:64%;width:12%"></div></div>`;
+    if (c.play === 'mash' || c.play === 'swizzle') meter = `<div class="meter"><div class="bar" id="mgBar" style="width:0"></div></div>`;
+    const pad = c.play === 'swizzle'
+      ? '<div class="mg-pad split" id="mgPad"><span data-side="L">왼쪽</span><span data-side="R">오른쪽</span></div>'
+      : `<div class="mg-pad" id="mgPad">${c.pad}</div>`;
+    openModal(`<h2>${c.name}</h2><p class="muted">${c.how}</p>${mgArt(kind)}${meter}<div class="mg-info" id="mgInfo"></div>${pad}<div class="mg-result" id="mgRes"></div>`);
+    const padEl = $('#mgPad');
+    padEl.addEventListener('pointerdown', mgDown);
+    padEl.addEventListener('pointerup', mgUp);
+    padEl.addEventListener('pointercancel', mgUp);
+    mgInfo();
+  }
+  function mgInfo() {
+    const m = S.mg, el = $('#mgInfo'); if (!m || !el) return;
+    const p = m.c.play, left = `${m.started ? `남은 시간 ${Math.max(0, 3 - m.t).toFixed(1)}초` : '첫 탭부터 3초'}`;
+    if (p === 'timing') el.innerHTML = `<span>흔든 횟수 ${m.taps}/${m.c.taps}</span><span>적중 ${m.hits}</span>`;
+    else if (p === 'gauge' && m.c.times > 1) el.innerHTML = `<span>던진 횟수 ${m.vals.length}/${m.c.times}</span><span></span>`;
+    else if (p === 'mash') el.innerHTML = `<span>${left}</span><span>${m.count}회</span>`;
+    else if (p === 'swizzle') el.innerHTML = `<span>${left}</span><span>${m.count}회</span>`;
+    else el.innerHTML = '';
+  }
+  function flash(t) { const r = $('#mgRes'); if (r) r.textContent = t; }
+  const judge = (q) => (q >= 0.9 ? '완벽해요' : q >= 0.6 ? '괜찮아요' : '아쉬워요');
+  function mgDown(e) {
+    const m = S.mg; if (!m || m.done) return;
+    e.preventDefault();
+    const p = m.c.play;
+    if (p === 'tap') { replay($('#mgArt'), 'swirl'); return mgFinish(E.minigame.build()); }
+    if (p === 'timing') {
+      m.taps++; const hit = m.pos >= 0.38 && m.pos <= 0.62; if (hit) m.hits++;
+      replay($('#mgArt'), hit ? 'hit' : 'miss');
+      flash(hit ? '좋아요!' : '빗나감'); mgInfo();
+      if (m.taps >= m.c.taps) mgFinish(E.minigame.shake(m.hits, m.c.taps));
+      return;
+    }
+    if (p === 'mash') { m.started = true; m.count++; replay($('#mgArt'), 'press'); mgInfo(); return; }
+    if (p === 'swizzle') {
+      const side = e.target.closest('[data-side]')?.dataset.side; if (!side) return;
+      m.started = true;
+      if (side !== m.last) { m.count++; m.last = side; }
+      const art = $('#mgArt'); if (art) { art.classList.toggle('swz-l', side === 'L'); art.classList.toggle('swz-r', side === 'R'); }
+      e.target.closest('[data-side]').classList.add('hit'); setTimeout(() => e.target.closest('[data-side]')?.classList.remove('hit'), 90);
+      mgInfo(); return;
+    }
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* 미지원 */ }
+    m.holding = true; m.v = 0; $('#mgPad').classList.add('active');
+    const art = $('#mgArt'); if (art) { art.classList.add('holding'); art.style.setProperty('--v', 0); }
+  }
+  function gaugeRelease() {
+    const m = S.mg; m.holding = false; $('#mgPad').classList.remove('active');
+    const art = $('#mgArt'); if (art) art.classList.remove('holding');
+    m.vals.push(m.v); mgInfo();
+    if (m.vals.length < m.c.times) { flash(judge(E.minigame.gauge(m.v))); return; }
+    mgFinish(m.c.times > 1 ? E.minigame.throw(m.vals) : E.minigame.gauge(m.v));
+  }
+  function mgUp() { const m = S.mg; if (!m || m.done || !m.holding) return; gaugeRelease(); }
+  function mgTick(dt) {
+    const m = S.mg; if (!m || m.done) return;
+    const p = m.c.play;
+    if (p === 'timing') {
+      m.t += dt; const ph = (m.t * 1.15) % 2; m.pos = ph < 1 ? ph : 2 - ph;
+      const c = $('#mgCur'); if (c) c.style.left = (m.pos * 100) + '%';
+    } else if (p === 'gauge' && m.holding) {
+      m.v = Math.min(1, m.v + m.c.rate * dt);
+      const b = $('#mgBar'); if (b) b.style.width = (m.v * 100) + '%';
+      const art = $('#mgArt'); if (art) art.style.setProperty('--v', m.v.toFixed(3));
+      if (m.v >= 1) gaugeRelease();
+    } else if ((p === 'mash' || p === 'swizzle') && m.started) {
+      m.t += dt; const b = $('#mgBar'); if (b) b.style.width = Math.min(100, (m.t / 3) * 100) + '%';
+      mgInfo();
+      if (m.t >= 3) mgFinish(p === 'mash' ? E.minigame.muddle(m.count) : E.minigame.swizzle(m.count));
+    }
+  }
+  function mgFinish(q) {
+    const m = S.mg; m.done = true;
+    $('#mgPad').classList.remove('active');
+    const art = $('#mgArt'); if (art) { art.classList.remove('holding'); art.querySelector('.v')?.classList.remove('shaking'); art.classList.add('settle'); }
+    flash(judge(q));
+    setTimeout(() => {
+      if (S.mg !== m) return;
+      closeModal(); S.mg = null; m.onDone(q); renderAll();
+    }, 850);
+  }
+
+  /* ---------- 제공 & 결과 ---------- */
+  function serve() {
+    S.running = false;
+    const res = E.scoreDrink(S.order, { method: S.method, methodQ: S.methodQ, picks: S.picks, proc: S.proc, rim: S.rim, rinse: S.rinse, warm: S.warm, styles: S.styles }, S.patience / S.patienceMax);
+    record(res.total);
+    showResult(res);
+  }
+  function timeout() {
+    S.running = false; S.bookOpen = false; S.mg = null; record(0);
+    openModal(`<h2>손님이 기다리다 떠났어요</h2><p class="muted">${S.customer} 님이 ${S.order.name}을(를) 기다리다 자리를 떴습니다. 이번 주문은 0점이에요.</p>
+      ${recipeCard(S.order, true)}${kickNote()}<button class="btn-main" data-act="nextGuest" type="button">${nextLabel()}</button>`, onResultClick);
+  }
+  /* 한 잔의 점수를 오늘 영업 또는 진급 테스트에 기록 */
+  function record(score) {
+    if (S.ranked) { S.ranked.scores.push(score); S.ranked.names.push(S.order.name); renderStats(); return; }
+    const b = S.career.book[S.order.id] = S.career.book[S.order.id] || { served: 0, best: 0, practice: 0, practiceBest: 0 };
+    if (S.practice) { b.practice++; b.practiceBest = Math.max(b.practiceBest, score); save(); return; }
+    b.served++; b.best = Math.max(b.best, score);
+    if (S.test) S.test.scores.push(score);
+    else S.career.dayScores.push(score);
+    save(); renderStats();
+  }
+  /* 영업 중 두 잔 연속 50점 미만이면 그날 영업 종료 (메이킹 섹션에서 쫓겨남) */
+  const KICK_SCORE = 50;
+  function isKicked(c = S.career) {
+    const s = c.dayScores, n = s.length;
+    return n >= 2 && s[n - 1] < KICK_SCORE && s[n - 2] < KICK_SCORE;
+  }
+  const dayOver = () => S.career.dayScores.length >= PER_DAY || isKicked();
+  /* 영업 중 결과 화면에 붙는 경고 */
+  function kickNote() {
+    if (S.test || S.practice || S.ranked) return '';
+    const s = S.career.dayScores, last = s[s.length - 1];
+    if (isKicked()) return `<p class="kick">두 잔 연속 ${KICK_SCORE}점 미만이에요. 오늘은 메이킹 섹션에서 쫓겨났습니다.</p>`;
+    if (last < KICK_SCORE && s.length < PER_DAY) return `<p class="warn-note">${KICK_SCORE}점 미만이에요. 다음 잔도 ${KICK_SCORE}점 미만이면 오늘 영업이 끝나요.</p>`;
+    return '';
+  }
+  function nextLabel() {
+    if (S.practice) return '다시 만들기';
+    if (S.ranked) return S.ranked.scores.length >= RANKED_COUNT ? '랭킹 결과 보기' : '다음 칵테일';
+    if (S.test) return S.test.scores.length >= S.test.count ? '테스트 결과 보기' : '다음 테스트 칵테일';
+    return isKicked() ? '오늘 영업 종료' : S.career.dayScores.length >= PER_DAY ? '영업 마감' : '다음 손님 받기';
+  }
+  function afterDrink() {
+    if (S.practice) return startPractice(S.practice);
+    if (S.ranked) return S.ranked.scores.length >= RANKED_COUNT ? showRankResult() : startRound();
+    if (S.test && S.test.scores.length >= S.test.count) showTestResult();
+    else if (!S.test && dayOver()) showDaySummary();
+    else startRound();
+  }
+  function onResultClick(e) {
+    if (e.target.closest('[data-act="nextGuest"]')) { closeModal(); afterDrink(); }
+    else if (e.target.closest('[data-act="toPractice"]')) { closeModal(); goHub('practice'); }
+  }
+
+  function showResult(res) {
+    const r = S.order;
+    const row = (label, want, got, cls) => `<tr><th>${label}</th><td>${want}</td><td class="${cls}">${got}</td></tr>`;
+    let rows = row('기법', ME[r.method].name, `${ME[S.method].name} (${Math.round(S.methodQ * 100)}%)`, S.method === r.method ? 'ok' : 'ng');
+    r.steps.forEach((s, i) => {
+      const got = S.picks[i];
+      rows += row(`재료 ${i + 1}${s.top ? ' · 마무리' : ''}`, ING[s.ing].name + (s.alts.length ? ` / ${s.alts.map((a) => ING[a].name).join(' / ')}` : ''), got ? ING[got].name : '–', E.isRight(s, got) ? 'ok' : 'ng');
+    });
+    const yes = (v) => (v ? '함' : '안 함');
+    const procText = (it, side) => {
+      const v = it[side];
+      if (it.key === 'rim') return RIM[v].name;
+      if (it.key === 'style') return v ? STY[v].name : '–';
+      if (side === 'did' && v && it.q != null) return `함 (${Math.round(it.q * 100)}%)`;
+      return yes(v);
+    };
+    if (res.items.length) {
+      rows += '<tr class="sub"><th colspan="3">공정</th></tr>';
+      res.items.forEach((it) => {
+        const label = it.key === 'style' ? `마무리 · ${ING[r.steps[it.step].ing].name}` : it.label;
+        rows += row(label, procText(it, 'need'), procText(it, 'did'), it.credit >= 0.99 ? 'ok' : it.credit > 0 ? '' : 'ng');
+      });
+    }
+    const ref = row('잔', GL[r.glass].name, S.glass ? GL[S.glass].name : '–', '')
+      + row('얼음', IC[r.ice].name, S.ice ? IC[S.ice].name : '–', '')
+      + row('가니쉬', GA[r.garnish].name, S.garnish ? GA[S.garnish].name : '–', '');
+    const verdict = res.stars >= 5 ? '손님이 감탄했어요' : res.stars >= 4 ? '손님이 만족했어요' : res.stars >= 3 ? '무난하게 마셨어요' : res.stars >= 2 ? '손님이 고개를 갸웃했어요' : '손님이 한 모금 마시고 내려놓았어요';
+    openModal(`<h2>${r.name}</h2>
+      <div class="stars">${'★'.repeat(res.stars)}<span class="off">${'★'.repeat(5 - res.stars)}</span></div>
+      <div class="total"><b>${res.total}</b> / 100 · ${verdict}</div>
+      <div class="parts">${res.parts.map((p) => `<div class="part"><span>${p.label}</span><div class="track"><i style="width:${(p.score / p.max) * 100}%"></i></div><span class="n">${p.score}/${p.max}</span></div>`).join('')}</div>
+      <div class="cmp-wrap"><table class="cmp"><thead><tr><th></th><th>레시피</th><th>내가 만든 것</th></tr></thead><tbody>${rows}
+        <tr class="sub"><th colspan="3">참고 · 점수 제외</th></tr>${ref}</tbody></table></div>
+      ${r.special.length ? `<ul class="notes">${r.special.map((n) => `<li>${n}</li>`).join('')}</ul>` : ''}
+      ${kickNote()}
+      <button class="btn-main" data-act="nextGuest" type="button">${nextLabel()}</button>
+      ${S.practice ? '<button class="btn-ghost" data-act="toPractice" type="button">연습 목록으로</button>' : ''}`, onResultClick);
+  }
+
+  function startRound() { newOrder(); renderCustomer(true); renderAll(); S.running = true; }
+  function startPractice(id) { hideHub(); S.test = null; S.practice = id; newOrder(RC[id]); renderCustomer(true); renderAll(); S.running = true; }
+  function startRanked() { hideHub(); S.practice = null; S.test = null; S.ranked = { scores: [], used: [], names: [] }; startRound(); }
+  function startDay() { hideHub(); S.practice = null; S.career.started = true; save(); startRound(); }
+
+  /* ---------- 랭킹 (공유 저장소) ----------
+   * ranking/<viewer id> 문서 하나 = 그 사람의 최고 기록. 모두 읽고, 각자 자기 문서만 씀 */
+  const ON = { db: null, user: null, myId: null, canPost: null, board: [], state: 'loading' };
+  async function initOnline() {
+    const use = (n) => (window.claude && window.claude.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null));
+    [ON.user, ON.db] = await Promise.all([use('user'), use('db')]);
+    if (ON.user) {
+      try { ON.myId = await ON.user.id(); } catch (e) { ON.myId = null; }
+      try { ON.canPost = await ON.user.can('data.write'); } catch (e) { ON.canPost = null; }
+      if (!S.career.nick) { try { const me = await ON.user.me(); if (me && me.name) S.career.nick = me.name.slice(0, 12); } catch (e) { /* 이름 없음 */ } }
+    }
+    if (!ON.db) { ON.state = 'off'; refreshBoard(); return; }
+    const timer = setTimeout(() => { if (ON.state === 'loading') { ON.state = 'slow'; refreshBoard(); } }, 10000);
+    ON.db.collection('ranking').orderBy('score', 'desc').limit(50).onSnapshot((snap) => {
+      ON.board = snap.docs.map((d) => { const x = d.data() || {}; return { id: d.id, name: String(x.name || '').slice(0, 16), score: Number(x.score) || 0, rank: String(x.rank || '').slice(0, 8), at: String(x.at || '') }; });
+      if (!snap.metadata.fromCache) { clearTimeout(timer); ON.state = 'ok'; } else if (ON.state === 'loading') ON.state = 'cache';
+      refreshBoard();
+    }, () => { clearTimeout(timer); ON.state = 'error'; refreshBoard(); });
+  }
+  function refreshBoard() { const el = $('#board'); if (el) el.innerHTML = boardHTML(); }
+  function boardHTML() {
+    if (ON.state === 'off') return '<p class="muted">순위표는 claude.ai에 로그인한 상태로 열었을 때 볼 수 있어요. 랭킹 도전은 지금도 할 수 있습니다.</p>';
+    if (ON.state === 'error') return '<p class="muted">순위표를 불러오지 못했어요. 페이지를 다시 열어 주세요.</p>';
+    if (ON.state === 'loading') return '<p class="muted">순위표를 불러오는 중…</p>';
+    const note = ON.state === 'slow' ? '<p class="muted">순위표 서버에 아직 연결되지 않았어요.</p>' : '';
+    if (!ON.board.length) return note + '<p class="muted">아직 올라온 기록이 없어요. 첫 기록의 주인공이 되어 보세요.</p>';
+    return note + ON.board.map((r, i) => `<div class="brow ${r.id === ON.myId ? 'me' : ''}"><span class="bn">${i + 1}</span>`
+      + `<span class="bname"><span>${esc(r.name || '이름 없음')}${r.id === ON.myId ? '<em class="mine">나</em>' : ''}</span><small>${esc(r.rank)}${r.at ? ` · ${esc(r.at.slice(5, 10).replace('-', '/'))}` : ''}</small></span>`
+      + `<b>${r.score}</b></div>`).join('');
+  }
+  function postBlockHTML() {
+    if (!ON.db || !ON.myId) return '<p class="muted">기록을 올리려면 claude.ai에 로그인한 상태로 이 페이지를 열어야 해요.</p>';
+    if (ON.canPost === false) return '<p class="muted">이 링크로는 순위표를 볼 수만 있고 기록을 올릴 수는 없어요. 기록을 올리려면 공유한 사람에게 참여(Contributor) 권한을 받아야 합니다.</p>';
+    return `<div class="post"><label for="rankNick">순위표에 표시할 이름</label>
+      <div class="post-row"><input class="search" id="rankNick" maxlength="12" value="${esc(S.career.nick)}" placeholder="이름 (12자까지)"><button class="btn-main" data-act="rankPost" type="button">기록 올리기</button></div>
+      <p class="muted" id="postMsg"></p></div>`;
+  }
+  async function postScore(total, scores, nick) {
+    const msg = (t) => { const el = $('#postMsg'); if (el) el.textContent = t; };
+    const btn = $('[data-act="rankPost"]');
+    if (!nick) return msg('이름을 입력해 주세요.');
+    if (btn) btn.disabled = true;
+    S.career.nick = nick; save();
+    const ref = ON.db.doc('ranking/' + ON.myId);
+    const body = { name: nick, score: total, scores, rank: E.RANKS[S.career.rank].name, at: new Date().toISOString() };
+    try {
+      const cur = await ref.get();
+      if (cur.exists && Number((cur.data() || {}).score) > total) { msg(`이미 올린 기록(${(cur.data() || {}).score}점)이 더 높아서 그대로 둘게요.`); return; }
+      try { await ref.set(body); } catch (e) { if (e && e.code === 'unavailable') { await new Promise((r) => setTimeout(r, 600 + Math.random() * 600)); await ref.set(body); } else throw e; }
+      msg('순위표에 올렸어요.');
+      if (btn) btn.textContent = '올림';
+    } catch (e) {
+      if (btn) btn.disabled = false;
+      msg(e && e.code === 'invalid_argument' ? '이 링크로는 기록을 올릴 권한이 없어요.'
+        : e && e.code === 'quota_exceeded' ? '순위표 저장 공간이 가득 찼어요. 게임 주인에게 알려 주세요.'
+        : '기록을 올리지 못했어요. 잠시 후 다시 눌러 주세요.');
+    }
+  }
+  function showRankResult() {
+    const R = S.ranked, total = R.scores.reduce((s, x) => s + x, 0), prevBest = S.career.rankBest;
+    if (total > prevBest) { S.career.rankBest = total; save(); }
+    S.running = false;
+    openModal(`<h2>랭킹 도전 결과</h2>
+      <div class="total"><b>${total}</b> / ${RANKED_COUNT * 100}${total > prevBest ? ' · 내 최고 기록!' : prevBest ? ` · 내 최고 ${prevBest}점` : ''}</div>
+      <div class="day-list">${R.scores.map((s, i) => `<div><span>${i + 1}</span><span>${esc(R.names[i])}</span><b>${s}</b></div>`).join('')}</div>
+      ${postBlockHTML()}
+      <button class="btn-ghost" data-act="toRanking" type="button">순위표 보기</button>
+      <button class="btn-ghost" data-act="toHome" type="button">메인으로</button>`, (e) => {
+      if (e.target.closest('[data-act="rankPost"]')) postScore(total, R.scores.slice(), ($('#rankNick').value || '').trim().slice(0, 12));
+      else if (e.target.closest('[data-act="toRanking"]')) { closeModal(); goHub('ranking'); }
+      else if (e.target.closest('[data-act="toHome"]')) { closeModal(); goHub('home'); }
+    });
+  }
+
+  /* ---------- 메인 화면 (영업일 사이) ---------- */
+  function goHub(tab) {
+    S.running = false; S.practice = null; S.mg = null; S.bookOpen = false;
+    S.ranked = null;
+    if (tab) S.hubTab = tab;
+    renderStats(); renderHub();
+    $('#hub').hidden = false; $('#hub').scrollTop = 0;
+  }
+  function hideHub() { $('#hub').hidden = true; }
+  function careerTotals() {
+    const c = S.career, rows = Object.values(c.book);
+    const served = rows.reduce((s, b) => s + b.served, 0);
+    const allScores = c.history.flatMap((h) => h.scores);
+    return {
+      served, kinds: rows.filter((b) => b.served).length,
+      avg: allScores.length ? (allScores.reduce((s, x) => s + x, 0) / allScores.length).toFixed(1) : '–',
+      best: allScores.length ? Math.max(...allScores) : '–'
+    };
+  }
+  function renderHub() {
+    const c = S.career, rank = E.RANKS[c.rank], p = rank.promo, midDay = c.dayScores.length > 0, ready = E.canTakeTest(c);
+    const tabs = [['home', '홈'], ['practice', '연습'], ['ranking', '랭킹'], ['records', '기록']];
+    let body = '';
+    if (S.hubTab === 'home') {
+      const tot = careerTotals(), last = c.history.slice(0, 3);
+      body = `<section class="hub-card day">
+          <div class="day-no">${c.day}<small>일차</small></div>
+          <div class="day-meta"><b>${rank.name} 바텐더</b><span>${midDay ? `오늘 ${c.dayScores.length}/${PER_DAY}잔 완료` : '오늘 영업 전'}</span><span>누적 급여 ${won(c.money)}</span></div>
+        </section>
+        <section class="hub-card">
+          <div class="xp-row"><span>${p ? `${E.RANKS[c.rank + 1].name} 진급까지` : '최고 직급'}</span><span class="n">${p ? `${Math.min(c.xp, p.xp).toLocaleString('ko-KR')} / ${p.xp.toLocaleString('ko-KR')}` : 'MAX'}</span></div>
+          <div class="xp big"><i style="width:${p ? Math.min(100, (c.xp / p.xp) * 100) : 100}%"></i></div>
+          ${p ? `<p class="muted">진급 테스트: 칵테일 ${p.count}잔, 평균 ${p.avg}점 이상${c.testLock ? ' · 불합격 후 하루 더 영업하면 다시 볼 수 있어요' : ''}</p>` : ''}
+        </section>
+        ${ready ? `<button class="btn-test" data-act="hubTest" type="button">${E.RANKS[c.rank + 1].name} 진급 테스트 보기</button>` : ''}
+        <button class="btn-main btn-start" data-act="hubStart" type="button">${midDay ? `${c.day}일차 영업 이어가기` : `${c.day}일차 영업 시작`}</button>
+        <div class="hub-row">
+          <button class="btn-ghost" data-act="hubTab" data-tab="practice" type="button" ${midDay ? 'disabled' : ''}>칵테일 연습</button>
+          <button class="btn-ghost" data-act="hubBook" type="button">레시피북</button>
+        </div>
+        ${midDay ? '<p class="muted">칵테일 연습은 오늘 영업을 마친 뒤에 할 수 있어요.</p>' : ''}
+        <section class="hub-card">
+          <h3>지금까지</h3>
+          <div class="tiles4">
+            <div><b>${c.history.length}</b><span>영업일</span></div>
+            <div><b>${tot.served}</b><span>만든 잔</span></div>
+            <div><b>${tot.avg}</b><span>평균 점수</span></div>
+            <div><b>${tot.kinds}<small>/100</small></b><span>만든 칵테일</span></div>
+          </div>
+        </section>
+        ${last.length ? `<section class="hub-card"><h3>최근 영업</h3>${dayRows(last)}</section>` : ''}
+        ${!c.started ? `<section class="hub-card"><h3>처음이라면</h3><ol class="howto">
+          <li><b>기법</b>을 고릅니다. 셰이킹은 셰이커, 스터는 믹싱 글라스, 쓰로잉은 보스턴 셰이커에 담고, 빌드는 잔과 얼음을 먼저 고른 뒤 잔에 바로 담습니다.</li>
+          <li><b>재료</b>를 하나씩 고릅니다. 머들·드라이 셰이크·스위즐이 필요한 칵테일은 재료를 담은 뒤 <b>추가 공정</b>을 합니다.</li>
+          <li>기법에 맞춰 짧은 <b>메이킹</b> 미니게임을 합니다.</li>
+          <li><b>잔</b>(필요하면 림·린스·잔 데우기)과 <b>얼음</b>을 고르고, 메이킹 후 넣는 재료가 있으면 <b>마무리</b>에서 넣는 방식과 함께 고릅니다.</li>
+          <li><b>가니쉬</b>를 올려 <b>제공</b>하면 점수가 나옵니다.</li>
+        </ol><p class="muted">하루 ${PER_DAY}잔. 만족도(점수) 총합만큼 급여와 경험치를 받고, 경험치를 채우면 진급 테스트를 볼 수 있어요. 영업 중 레시피북을 펴 두면 손님이 1.5배 빨리 지칩니다.</p></section>` : ''}`;
+    } else if (S.hubTab === 'practice') {
+      const q = S.hubQuery.trim().toLowerCase();
+      const list = D.recipes.filter((r) => (S.hubMethod === 'all' || r.method === S.hubMethod) && (!q || r.name.includes(q) || r.en.toLowerCase().includes(q)));
+      body = midDay
+        ? '<section class="hub-card"><p>칵테일 연습은 오늘 영업을 마친 뒤에 할 수 있어요.</p></section>'
+        : `<p class="muted">원하는 칵테일을 골라 시간 제한 없이 만들어 보세요. 연습 점수는 급여와 경험치에 들어가지 않아요.</p>
+        <input class="search" id="hubSearch" type="search" placeholder="칵테일 이름 검색 (한글·영문)" value="${S.hubQuery}">
+        <div class="tabs">${[['all', '전체'], ...D.methods.map((m) => [m.id, m.name])].map(([id, n]) => `<button type="button" data-act="hubMethod" data-id="${id}" class="${S.hubMethod === id ? 'on' : ''}">${n}</button>`).join('')}</div>
+        <div class="plist" id="hubList">${practiceList(list)}</div>`;
+    } else if (S.hubTab === 'ranking') {
+      body = `<section class="hub-card">
+          <h3>랭킹 도전</h3>
+          <p>무작위 칵테일 <b>${RANKED_COUNT}잔</b>을 연달아 만들어 합계 점수(최대 ${RANKED_COUNT * 100}점)로 겨룹니다. 손님 인내심과 속도 점수는 영업과 같아요.</p>
+          <p class="muted">랭킹 도전은 급여·경험치·영업 기록에 들어가지 않아요. 끝나면 결과 화면에서 기록을 올릴 수 있고, 한 사람당 최고 기록 하나만 랭킹에 남아요.</p>
+          <div class="xp-row"><span>내 최고 기록</span><span class="n">${c.rankBest ? `${c.rankBest}점` : '없음'}</span></div>
+          <button class="btn-main" data-act="rankStart" type="button" ${midDay ? 'disabled' : ''}>랭킹 도전 시작 (${RANKED_COUNT}잔)</button>
+          ${midDay ? '<p class="muted">랭킹 도전은 오늘 영업을 마친 뒤에 할 수 있어요.</p>' : ''}
+        </section>
+        <section class="hub-card"><h3>순위표</h3><div id="board">${boardHTML()}</div></section>`;
+    } else {
+      const rows = E.RANKS.map((r, i) => `<tr class="${i === c.rank ? 'cur' : ''}"><th>${r.name}</th><td class="num">${won(r.base)}</td><td class="num">${won(r.rate)}</td>`
+        + `<td>${r.promo ? `EXP ${r.promo.xp.toLocaleString('ko-KR')} · ${r.promo.count}잔 평균 ${r.promo.avg}+` : '–'}</td></tr>`).join('');
+      const made = Object.entries(c.book).filter(([, b]) => b.served || b.practice).sort((a, b) => (b[1].served + b[1].practice) - (a[1].served + a[1].practice)).slice(0, 10);
+      body = `<section class="hub-card"><h3>직급과 급여</h3><div class="cmp-wrap"><table class="cmp"><thead><tr><th>직급</th><th class="num">기본급</th><th class="num">점당</th><th>진급 조건</th></tr></thead><tbody>${rows}</tbody></table></div>
+          <p class="muted">일당 = 기본급 + 하루 만족도 총합 × 점당 수당</p></section>
+        <section class="hub-card"><h3>영업 기록</h3>${c.history.length ? dayRows(c.history) : '<p class="muted">아직 마감한 영업일이 없어요.</p>'}</section>
+        <section class="hub-card"><h3>진급 테스트</h3>${c.tests.length ? c.tests.map((x) => `<div class="hist"><span>${x.day}일차 · ${x.to}</span><span>평균 ${x.avg}</span><b class="${x.pass ? 'ok' : 'ng'}">${x.pass ? '합격' : '불합격'}</b></div>`).join('') : '<p class="muted">아직 본 테스트가 없어요.</p>'}</section>
+        <section class="hub-card"><h3>많이 만든 칵테일</h3>${made.length ? made.map(([id, b]) => `<div class="hist"><span>${RC[id].name}</span><span>영업 ${b.served}잔 · 연습 ${b.practice}번</span><b>${b.best || b.practiceBest}점</b></div>`).join('') : '<p class="muted">아직 만든 칵테일이 없어요.</p>'}</section>`;
+    }
+    $('#hub').innerHTML = `<div class="hub-in">
+      <header class="hub-top"><div class="brand">칵테일 메이킹 시뮬레이션<small>COCKTAIL BAR · ${rank.name} 바텐더</small></div><div class="stats">${c.day}일차<br>${won(c.money)}</div></header>
+      <nav class="hub-tabs">${tabs.map(([id, n]) => `<button type="button" data-act="hubTab" data-tab="${id}" class="${S.hubTab === id ? 'on' : ''}">${n}</button>`).join('')}</nav>
+      <div class="hub-body">${body}</div></div>`;
+    const s = $('#hubSearch');
+    if (s) s.addEventListener('input', (e) => { S.hubQuery = e.target.value; renderPracticeList(); });
+  }
+  function dayRows(list) {
+    return list.map((h) => `<div class="hist"><span>${h.day}일차 · ${E.RANKS[h.rank].name}${h.kicked ? ' <em class="kicked">쫓겨남</em>' : ''}</span><span>만족도 ${h.satisfaction} · 평균 ${(h.satisfaction / h.scores.length).toFixed(0)}</span><b>${won(h.wage)}</b></div>`).join('');
+  }
+  function practiceList(list) {
+    if (!list.length) return '<p class="muted">찾는 칵테일이 없어요.</p>';
+    return list.map((r) => { const b = S.career.book[r.id];
+      return `<button class="prow" data-act="practice" data-id="${r.id}" type="button"><span class="pn"><b>${r.name}</b><small>${r.en}</small></span>`
+        + `<span class="pm">${ME[r.method].name}</span><span class="pb">${b && (b.best || b.practiceBest) ? `최고 ${Math.max(b.best, b.practiceBest)}` : '–'}</span></button>`; }).join('');
+  }
+  function renderPracticeList() {
+    const q = S.hubQuery.trim().toLowerCase();
+    const list = D.recipes.filter((r) => (S.hubMethod === 'all' || r.method === S.hubMethod) && (!q || r.name.includes(q) || r.en.toLowerCase().includes(q)));
+    $('#hubList').innerHTML = practiceList(list);
+  }
+  function bindHub() {
+    $('#hub').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+      const act = b.dataset.act;
+      if (act === 'hubTab') { S.hubTab = b.dataset.tab; renderHub(); $('#hub').scrollTop = 0; }
+      else if (act === 'hubMethod') { S.hubMethod = b.dataset.id; renderHub(); }
+      else if (act === 'hubStart') startDay();
+      else if (act === 'hubTest') showTestIntro();
+      else if (act === 'hubBook') { S.bookOpen = false; S.bookId = S.order.id; renderBook(); }
+      else if (act === 'practice') startPractice(b.dataset.id);
+      else if (act === 'rankStart') startRanked();
+    });
+  }
+
+  /* ---------- 입력 ---------- */
+  function bindPanel() {
+    const panel = $('#panel');
+    panel.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]'); if (!b || !S.running) return;
+      const act = b.dataset.act;
+      if (act === 'dump') { resetDrink(); }
+      else if (act === 'method') { S.method = b.dataset.id; nextStep(); }
+      else if (act === 'glass') { S.glass = b.dataset.id; if (!needsPrep()) nextStep(); }
+      else if (act === 'reglass') { Object.assign(S, { glass: null, rim: 'none', rinse: false, warm: false }); }
+      else if (act === 'rim') { S.rim = b.dataset.v; }
+      else if (act === 'rinse') { S.rinse = b.dataset.v === '1'; }
+      else if (act === 'warm') { S.warm = b.dataset.v === '1'; }
+      else if (act === 'glassDone') { nextStep(); }
+      else if (act === 'style') { S.styles[+b.dataset.idx] = b.dataset.id; }
+      else if (act === 'proc') { const k = b.dataset.id; if (S.proc[k] == null) openMinigame(k, (q) => { S.proc[k] = q; }); return; }
+      else if (act === 'ice') { S.ice = b.dataset.id; nextStep(); }
+      else if (act === 'pick') { const i = +b.dataset.idx; if (!S.picks[i]) S.picks[i] = b.dataset.id; }
+      else if (act === 'toGarnish') { nextStep(); }
+      else if (act === 'toMake') { S.step = 'make'; renderAll(); openMinigame(S.method, (q) => { S.methodQ = q; S.made = true; nextStep(); }); return; }
+      else if (act === 'garnish') { S.garnish = b.dataset.id; }
+      else if (act === 'serve') { serve(); return; }
+      renderAll();
+    });
+    panel.addEventListener('contextmenu', (e) => e.preventDefault());
+    $('#careerBar').addEventListener('click', () => { if (S.mg || S.ranked) return; if (S.practice) { closeModal(); goHub('practice'); return; } S.careerPaused = S.running; S.running = false; showCareer(); });
+    $('#btnBook').addEventListener('click', () => { S.bookOpen = S.running; S.bookId = S.order.id; renderBook(); });
+  }
+
+  /* ---------- 메인 루프 ---------- */
+  let last = performance.now();
+  function frame(t) {
+    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    if (S.running && !document.hidden) {
+      if (!S.practice) S.patience -= dt * (S.bookOpen ? 1.5 : 1);
+      if (S.mg) mgTick(dt);
+      if (S.patience <= 0) { S.patience = 0; closeModal(); timeout(); }
+      updatePatience();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- 시작 ---------- */
+  load();
+  buildStage();
+  newOrder();
+  renderCustomer(false);
+  renderAll();
+  bindPanel();
+  bindHub();
+  initOnline();
+  if (dayOver()) showDaySummary();
+  else goHub('home');
+  requestAnimationFrame(frame);
+})();
+
+</script>
+
+</body>
+</html>
