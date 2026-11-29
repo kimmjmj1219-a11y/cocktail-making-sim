@@ -383,6 +383,12 @@ table.cmp tbody th { white-space: nowrap; }
 .lvl { font-family: var(--f-body); font-weight: 500; font-size: 11px; border-radius: 999px; padding: 1px 8px; border: 1px solid; }
 .lvl.ok { color: var(--good); } .lvl.likely { color: var(--brass); } .lvl.multi { color: var(--warn); } .lvl.none { color: var(--muted); }
 
+/* 오늘의 칵테일 팝업 */
+.tip-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; position: sticky; top: -18px; margin: -18px -18px 0; padding: 18px 18px 8px; background: var(--wood); z-index: 1; }
+.tip-head small { color: var(--brass); font-size: 12px; letter-spacing: .06em; }
+.x-close { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--wood-2); font-size: 24px; line-height: 1; color: var(--ink); }
+.x-close:hover { border-color: var(--brass); color: var(--brass); }
+
 @media (max-height: 640px) {
   .mg-art { height: 120px; } .panel { height: 50%; min-height: 220px; } .stage svg.big { max-height: 170px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -1747,6 +1753,7 @@ table.cmp tbody th { white-space: nowrap; }
     try { const v = JSON.parse(localStorage.getItem(KEY)); if (v) Object.assign(S.career, v); } catch (e) { /* 저장소 없음 */ }
     const c = S.career; c.book = c.book || {}; c.history = c.history || []; c.tests = c.tests || [];
     c.rankBest = c.rankBest || 0; c.nick = c.nick || '';
+    c.tipDay = c.tipDay || 0; c.tipId = c.tipId || '';
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S.career)); } catch (e) { /* 저장소 없음 */ } }
 
@@ -2495,8 +2502,22 @@ table.cmp tbody th { white-space: nowrap; }
     if (tab) S.hubTab = tab;
     renderStats(); renderHub();
     $('#hub').hidden = false; $('#hub').scrollTop = 0;
+    maybeShowDailyTip();
   }
   function hideHub() { $('#hub').hidden = true; }
+  /* 오늘의 칵테일: 영업을 시작하기 전 메인 화면에서 하루 한 번, 무작위 칵테일의 레시피와 이야기를 띄운다 */
+  function maybeShowDailyTip() {
+    const c = S.career;
+    if (S.hubTab !== 'home' || c.dayScores.length || c.tipDay === c.day || $('#modalRoot').innerHTML) return;
+    const pool = D.recipes.filter((r) => r.id !== c.tipId);
+    const r = pool[Math.floor(Math.random() * pool.length)];
+    c.tipDay = c.day; c.tipId = r.id; save();
+    openModal(`<div class="tip-head"><div><small>${c.day}일차 영업 전</small><h2>오늘의 칵테일</h2></div>
+        <button class="x-close" data-act="tipClose" type="button" aria-label="닫기">×</button></div>
+      ${recipeCard(r, false)}${historyCard(r)}`, (e) => {
+      if (e.target.closest('[data-act="tipClose"]') || e.target.classList.contains('modal')) closeModal();
+    });
+  }
   function careerTotals() {
     const c = S.career, rows = Object.values(c.book);
     const served = rows.reduce((s, b) => s + b.served, 0);

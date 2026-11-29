@@ -59,6 +59,7 @@
     try { const v = JSON.parse(localStorage.getItem(KEY)); if (v) Object.assign(S.career, v); } catch (e) { /* 저장소 없음 */ }
     const c = S.career; c.book = c.book || {}; c.history = c.history || []; c.tests = c.tests || [];
     c.rankBest = c.rankBest || 0; c.nick = c.nick || '';
+    c.tipDay = c.tipDay || 0; c.tipId = c.tipId || '';
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S.career)); } catch (e) { /* 저장소 없음 */ } }
 
@@ -807,8 +808,22 @@
     if (tab) S.hubTab = tab;
     renderStats(); renderHub();
     $('#hub').hidden = false; $('#hub').scrollTop = 0;
+    maybeShowDailyTip();
   }
   function hideHub() { $('#hub').hidden = true; }
+  /* 오늘의 칵테일: 영업을 시작하기 전 메인 화면에서 하루 한 번, 무작위 칵테일의 레시피와 이야기를 띄운다 */
+  function maybeShowDailyTip() {
+    const c = S.career;
+    if (S.hubTab !== 'home' || c.dayScores.length || c.tipDay === c.day || $('#modalRoot').innerHTML) return;
+    const pool = D.recipes.filter((r) => r.id !== c.tipId);
+    const r = pool[Math.floor(Math.random() * pool.length)];
+    c.tipDay = c.day; c.tipId = r.id; save();
+    openModal(`<div class="tip-head"><div><small>${c.day}일차 영업 전</small><h2>오늘의 칵테일</h2></div>
+        <button class="x-close" data-act="tipClose" type="button" aria-label="닫기">×</button></div>
+      ${recipeCard(r, false)}${historyCard(r)}`, (e) => {
+      if (e.target.closest('[data-act="tipClose"]') || e.target.classList.contains('modal')) closeModal();
+    });
+  }
   function careerTotals() {
     const c = S.career, rows = Object.values(c.book);
     const served = rows.reduce((s, b) => s + b.served, 0);

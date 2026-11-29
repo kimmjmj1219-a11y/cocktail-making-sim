@@ -378,6 +378,12 @@ table.cmp tbody th { white-space: nowrap; }
 .lvl { font-family: var(--f-body); font-weight: 500; font-size: 11px; border-radius: 999px; padding: 1px 8px; border: 1px solid; }
 .lvl.ok { color: var(--good); } .lvl.likely { color: var(--brass); } .lvl.multi { color: var(--warn); } .lvl.none { color: var(--muted); }
 
+/* 오늘의 칵테일 팝업 */
+.tip-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; position: sticky; top: -18px; margin: -18px -18px 0; padding: 18px 18px 8px; background: var(--wood); z-index: 1; }
+.tip-head small { color: var(--brass); font-size: 12px; letter-spacing: .06em; }
+.x-close { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--wood-2); font-size: 24px; line-height: 1; color: var(--ink); }
+.x-close:hover { border-color: var(--brass); color: var(--brass); }
+
 @media (max-height: 640px) {
   .mg-art { height: 120px; } .panel { height: 50%; min-height: 220px; } .stage svg.big { max-height: 170px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
