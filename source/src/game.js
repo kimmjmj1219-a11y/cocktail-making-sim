@@ -297,8 +297,8 @@
         const left = N - n;
         body = `<div class="pour-head"><span>${fin ? '마무리까지 끝났어요' : '지금 담을 재료를 모두 담았어요'}</span><span class="counter ${left ? '' : 'done'}">${n}/${N}</span></div>`
           + (left ? `<p class="title">남은 ${left}개는 메이킹 후 잔에 따른 다음 마무리 단계에서 넣어요.</p>` : '')
-          + (fin || !extraProcs().length ? '' : `<p class="title">이 칵테일은 메이킹 전에 추가 공정이 있어요.</p>
-            <div class="grid g2">${extraProcs().map((x) => { const q = S.proc[x.id];
+          + (!extraProcs(fin).length ? '' : `<p class="title">${fin ? '마무리 공정이 남아 있어요.' : '이 칵테일은 메이킹 전에 추가 공정이 있어요.'}</p>
+            <div class="grid g2">${extraProcs(fin).map((x) => { const q = S.proc[x.id];
               return `<button class="tile big-choice ${q != null ? 'sel' : ''}" data-act="proc" data-id="${x.id}" type="button" ${q != null ? 'disabled' : ''}>${x.name}<small>${q != null ? `완료 · ${Math.round(q * 100)}%` : x.desc}</small></button>`; }).join('')}</div>`);
         actions = `<div class="actions"><button class="btn-main" data-act="${fin ? 'toGarnish' : 'toMake'}" type="button">${fin ? '가니쉬 고르기' : '메이킹 시작'}</button></div>`;
       }
@@ -430,12 +430,12 @@
     if (P.rim) out.push(RIM[P.rim].name);
     if (P.rinse) out.push('압생트 린스');
     if (P.warm) out.push('잔 데우기');
-    ['muddle', 'dry', 'swizzle'].forEach((k) => { if (P[k]) out.push(PR[k].name); });
+    ['muddle', 'dry', 'swizzle', 'topstir'].forEach((k) => { if (P[k]) out.push(PR[k].name); });
     return out;
   }
   /* 이 칵테일에 필요한 공정만 화면에 보여준다 */
   const needsPrep = () => { const P = S.order.proc; return !!(P.rim || P.rinse || P.warm); };
-  const extraProcs = () => D.procs.filter((x) => S.order.proc[x.id]);
+  const extraProcs = (finish = false) => D.procs.filter((x) => S.order.proc[x.id] && !!x.finish === finish);
   function bookList() {
     const q = S.bookQuery.trim().toLowerCase();
     const list = D.recipes.filter((x) => !q || x.name.includes(q) || x.en.toLowerCase().includes(q));
@@ -474,7 +474,8 @@
     throw: { name: '쓰로잉', how: '꾹 누르면 틴을 벌리며 높이 던집니다. 초록 구간에서 떼세요. 3번 던집니다.', pad: '꾹 누르기', play: 'gauge', rate: 0.55, times: 3 },
     muddle: { name: '머들', how: '3초 동안 연타해 재료를 으깨세요. 7~10번이 적당하고, 너무 많이 하면 쓴맛이 나요.', pad: '연타!', play: 'mash' },
     dry: { name: '드라이 셰이크', how: '얼음 없이 흔들어 거품을 냅니다. 커서가 초록 구간에 들어올 때 3번 탭하세요.', pad: '여기를 탭', play: 'timing', taps: 3 },
-    swizzle: { name: '스위즐', how: '3초 동안 왼쪽과 오른쪽을 번갈아 탭해 스위즐 스틱을 비비세요.', play: 'swizzle' }
+    swizzle: { name: '스위즐', how: '3초 동안 왼쪽과 오른쪽을 번갈아 탭해 스위즐 스틱을 비비세요.', play: 'swizzle' },
+    topstir: { name: '가볍게 섞기', how: '탄산이 빠지지 않게 바스푼으로 잔 안을 한 번만 살짝 저어 주세요.', pad: '탭', play: 'tap' }
   };
   /* ---------- 메이킹 모션 ----------
    * 미니게임 화면 위쪽에 도구와 용기를 그리고, 조작에 맞춰 움직인다.
@@ -500,7 +501,7 @@
     const vessel = vesselSVG(vid, { total: lq.total, color: lq.color, ice, rim: isGlass ? S.rim : null });
     const deep = g.bot - 8;
     let tool = '';
-    if (kind === 'stir' || kind === 'build') tool = `<g class="tool spoon"><line x1="60" y1="-26" x2="60" y2="${deep}" stroke="#cfd3d8" stroke-width="2.6" stroke-linecap="round"/>`
+    if (kind === 'stir' || kind === 'build' || kind === 'topstir') tool = `<g class="tool spoon"><line x1="60" y1="-26" x2="60" y2="${deep}" stroke="#cfd3d8" stroke-width="2.6" stroke-linecap="round"/>`
       + `<path d="M60 -10 q 3 4 0 8 q -3 4 0 8 q 3 4 0 8" fill="none" stroke="#9aa0a6" stroke-width="1.4"/><circle cx="60" cy="-26" r="3.4" fill="#cfd3d8"/></g>`;
     if (kind === 'muddle') tool = `<g class="tool muddler"><rect x="53" y="${g.top - 70}" width="14" height="${Math.min(110, deep - g.top + 60)}" rx="6" fill="#c8a06a" stroke="#8a6a3a" stroke-width="1.2"/>`
       + `<rect x="51" y="${g.top - 70 + Math.min(110, deep - g.top + 60) - 10}" width="18" height="10" rx="3" fill="#2a2a2a"/></g>`;

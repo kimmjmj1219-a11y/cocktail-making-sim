@@ -83,13 +83,15 @@
 
   /* 공정
    * 잔 준비: 림·린스·잔 데우기 (잔을 고른 뒤)
-   * 추가 공정: 머들·드라이 셰이크·스위즐 (재료를 담은 뒤, 메이킹 전)
+   * 추가 공정: 머들·드라이 셰이크·스위즐 (재료를 담은 뒤, 메이킹 전), 가볍게 섞기 (마무리 단계, 탑업 뒤)
    * 마무리 방식: 메이킹 후 넣는 재료를 어떻게 넣는지 */
   const rims = [['none', '림 없음'], ['salt', '솔트 림'], ['sugar', '슈거 림'], ['chili_salt', '칠리 솔트 림']].map(([id, name]) => ({ id, name }));
   const procs = [
     { id: 'muddle', name: '머들', desc: '머들러로 재료를 으깨 향 내기' },
     { id: 'dry', name: '드라이 셰이크', desc: '얼음 없이 먼저 흔들어 거품 내기' },
-    { id: 'swizzle', name: '스위즐', desc: '스위즐 스틱을 비벼 섞기' }
+    { id: 'swizzle', name: '스위즐', desc: '스위즐 스틱을 비벼 섞기' },
+    // 마무리 단계 공정: 탑업 후 바스푼으로 한 번 섞기 (메이킹 전 추가 공정 목록에는 나오지 않음)
+    { id: 'topstir', name: '가볍게 섞기', desc: '탑업 후 바스푼으로 한 번 섞기', finish: true }
   ];
   const styles = [
     { id: 'top', name: '탑업', desc: '위로 가득 채우기' },
@@ -116,7 +118,7 @@
    *        끝에 ':top' ':float' ':drizzle' ':sink' ':drop' ':side' 가 붙은 재료는 메이킹 후 '마무리' 단계에서 그 방식으로 넣는 재료.
    *        '심플/설탕' 처럼 / 로 묶으면 둘 다 정답이고, 서로 오답 보기로도 나오지 않는다.
    * special: 공정 설명 (레시피북·결과 화면에 표시)
-   * proc: 필요한 공정. 'muddle dry swizzle rinse warm rim=salt' 처럼 공백으로 구분 */
+   * proc: 필요한 공정. 'muddle dry swizzle topstir rinse warm rim=salt' 처럼 공백으로 구분 */
   const STYLE_IDS = ['top', 'float', 'drizzle', 'sink', 'drop', 'side'];
   const R = (id, ko, en, cat, method, glass, ice, garnish, steps, special, proc) => ({
     id, name: ko, en, cat, method, glass, ice, garnish,
@@ -139,7 +141,7 @@
     R('daiquiri', '다이키리', 'Daiquiri', C, 'shake', 'coupe', 'none', 'lime_wheel', 'white_rum:60ml|lime:25ml|simple:15ml'),
     R('aperol_spritz', '아페롤 스프리츠', 'Aperol Spritz', C, 'build', 'wine', 'cube', 'orange_slice', 'aperol:60ml|prosecco:90ml|soda:30ml'),
     R('paloma', '팔로마', 'Paloma', C, 'build', 'highball', 'cube', 'grapefruit_wedge', 'tequila:50ml|lime:15ml|grapefruit_soda:120ml', ['림: 잔 테두리에 소금을 미리 묻힘'], 'rim=salt'),
-    R('whiskey_sour', '위스키 사워', 'Whiskey Sour', C, 'shake', 'rocks', 'cube', 'orange_cherry', 'bourbon:60ml|lemon:30ml|simple:20ml|egg_white:1개', ['드라이 셰이크: 달걀흰자는 얼음 없이 먼저 흔든 뒤 얼음 넣고 다시 셰이킹'], 'dry'),
+    R('whiskey_sour', '위스키 사워', 'Whiskey Sour', C, 'shake', 'rocks', 'cube', 'orange_cherry', 'bourbon:60ml|lemon:30ml|simple:20ml|egg_white:1개|angostura:2대시', ['드라이 셰이크: 달걀흰자는 얼음 없이 먼저 흔든 뒤 얼음 넣고 다시 셰이킹'], 'dry'),
     R('manhattan', '맨해튼', 'Manhattan', C, 'stir', 'coupe', 'none', 'cherry', 'rye:50ml|sweet_vermouth:20ml|angostura:2대시'),
     R('amaretto_sour', '아마레토 사워', 'Amaretto Sour', C, 'shake', 'rocks', 'cube', 'orange_cherry', 'amaretto:45ml|lemon:30ml|simple:10ml|egg_white:1개', ['드라이 셰이크: 달걀흰자'], 'dry'),
     R('mojito', '모히토', 'Mojito', C, 'build', 'highball', 'crushed', 'mint_sprig', 'white_rum:45ml|lime:25ml|simple/sugar:20ml|mint:8잎|soda:업:top', ['머들: 민트·라임·시럽을 잔에서 먼저 으깸', '탑업: 크러시드 아이스를 채운 뒤 소다로 마무리'], 'muddle'),
@@ -210,7 +212,7 @@
     R('black_russian', '블랙 러시안', 'Black Russian', C, 'build', 'rocks', 'cube', 'none', 'vodka:50ml|coffee_liqueur:20ml'),
     R('godfather', '갓파더', 'Godfather', C, 'build', 'rocks', 'rock', 'none', 'scotch:35ml|amaretto:35ml'),
     R('rusty_nail', '러스티 네일', 'Rusty Nail', C, 'build', 'rocks', 'rock', 'lemon_twist', 'scotch:45ml|drambuie:25ml'),
-    R('long_island', '롱 아일랜드 아이스티', 'Long Island Iced Tea', C, 'build', 'highball', 'cube', 'lemon_wheel', 'vodka:15ml|gin:15ml|white_rum:15ml|tequila:15ml|cointreau:15ml|lemon:25ml|cola:업'),
+    R('long_island', '롱 아일랜드 아이스티', 'Long Island Iced Tea', C, 'shake', 'highball', 'cube', 'lemon_wheel', 'vodka:15ml|gin:15ml|white_rum:15ml|tequila:15ml|cointreau:15ml|lemon:25ml|cola:업:top', ['탑업: 셰이킹 후 잔에 따르고 콜라로 채움', '가볍게 섞기: 탑업 후 바스푼으로 한 번 살짝 저어 줌'], 'topstir'),
     R('tequila_sunrise', '테킬라 선라이즈', 'Tequila Sunrise', C, 'build', 'highball', 'cube', 'orange_cherry', 'tequila:45ml|orange:90ml|grenadine:15ml:sink', ['싱크: 그레나딘을 마지막에 부어 바닥에 가라앉힘']),
     R('painkiller', '페인킬러', 'Painkiller', C, 'shake', 'tiki_mug', 'crushed', 'nutmeg', 'dark_rum:60ml|pineapple:120ml|orange:30ml|coconut_cream:30ml'),
     R('mimosa', '미모사', 'Mimosa', C, 'build', 'flute', 'none', 'none', 'champagne:75ml|orange:75ml'),

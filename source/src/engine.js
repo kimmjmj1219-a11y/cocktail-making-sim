@@ -80,10 +80,10 @@
   /* 공정 채점 항목. 필요한 공정을 했는지, 필요 없는 공정을 하지 않았는지를 본다.
    * 둘 다 해당 없으면 항목에서 빠진다.
    * d = { proc:{muddle:q, dry:q, swizzle:q}, rim, rinse, warm, styles:[] } */
-  const PROC_NAMES = { muddle: '머들', dry: '드라이 셰이크', swizzle: '스위즐', rim: '림', rinse: '린스', warm: '잔 데우기' };
+  const PROC_NAMES = { muddle: '머들', dry: '드라이 셰이크', swizzle: '스위즐', topstir: '가볍게 섞기', rim: '림', rinse: '린스', warm: '잔 데우기' };
   function procItems(recipe, d) {
     const P = recipe.proc, items = [], done = d.proc || {};
-    for (const k of ['muddle', 'dry', 'swizzle']) {
+    for (const k of ['muddle', 'dry', 'swizzle', 'topstir']) {
       const need = !!P[k], did = done[k] != null;
       if (need || did) items.push({ key: k, label: PROC_NAMES[k], need, did, credit: need && did ? clamp(done[k], 0, 1) : 0, q: done[k] });
     }

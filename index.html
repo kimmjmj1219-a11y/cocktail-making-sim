@@ -541,13 +541,15 @@ table.cmp tbody th { white-space: nowrap; }
 
   /* 공정
    * 잔 준비: 림·린스·잔 데우기 (잔을 고른 뒤)
-   * 추가 공정: 머들·드라이 셰이크·스위즐 (재료를 담은 뒤, 메이킹 전)
+   * 추가 공정: 머들·드라이 셰이크·스위즐 (재료를 담은 뒤, 메이킹 전), 가볍게 섞기 (마무리 단계, 탑업 뒤)
    * 마무리 방식: 메이킹 후 넣는 재료를 어떻게 넣는지 */
   const rims = [['none', '림 없음'], ['salt', '솔트 림'], ['sugar', '슈거 림'], ['chili_salt', '칠리 솔트 림']].map(([id, name]) => ({ id, name }));
   const procs = [
     { id: 'muddle', name: '머들', desc: '머들러로 재료를 으깨 향 내기' },
     { id: 'dry', name: '드라이 셰이크', desc: '얼음 없이 먼저 흔들어 거품 내기' },
-    { id: 'swizzle', name: '스위즐', desc: '스위즐 스틱을 비벼 섞기' }
+    { id: 'swizzle', name: '스위즐', desc: '스위즐 스틱을 비벼 섞기' },
+    // 마무리 단계 공정: 탑업 후 바스푼으로 한 번 섞기 (메이킹 전 추가 공정 목록에는 나오지 않음)
+    { id: 'topstir', name: '가볍게 섞기', desc: '탑업 후 바스푼으로 한 번 섞기', finish: true }
   ];
   const styles = [
     { id: 'top', name: '탑업', desc: '위로 가득 채우기' },
@@ -574,7 +576,7 @@ table.cmp tbody th { white-space: nowrap; }
    *        끝에 ':top' ':float' ':drizzle' ':sink' ':drop' ':side' 가 붙은 재료는 메이킹 후 '마무리' 단계에서 그 방식으로 넣는 재료.
    *        '심플/설탕' 처럼 / 로 묶으면 둘 다 정답이고, 서로 오답 보기로도 나오지 않는다.
    * special: 공정 설명 (레시피북·결과 화면에 표시)
-   * proc: 필요한 공정. 'muddle dry swizzle rinse warm rim=salt' 처럼 공백으로 구분 */
+   * proc: 필요한 공정. 'muddle dry swizzle topstir rinse warm rim=salt' 처럼 공백으로 구분 */
   const STYLE_IDS = ['top', 'float', 'drizzle', 'sink', 'drop', 'side'];
   const R = (id, ko, en, cat, method, glass, ice, garnish, steps, special, proc) => ({
     id, name: ko, en, cat, method, glass, ice, garnish,
@@ -597,7 +599,7 @@ table.cmp tbody th { white-space: nowrap; }
     R('daiquiri', '다이키리', 'Daiquiri', C, 'shake', 'coupe', 'none', 'lime_wheel', 'white_rum:60ml|lime:25ml|simple:15ml'),
     R('aperol_spritz', '아페롤 스프리츠', 'Aperol Spritz', C, 'build', 'wine', 'cube', 'orange_slice', 'aperol:60ml|prosecco:90ml|soda:30ml'),
     R('paloma', '팔로마', 'Paloma', C, 'build', 'highball', 'cube', 'grapefruit_wedge', 'tequila:50ml|lime:15ml|grapefruit_soda:120ml', ['림: 잔 테두리에 소금을 미리 묻힘'], 'rim=salt'),
-    R('whiskey_sour', '위스키 사워', 'Whiskey Sour', C, 'shake', 'rocks', 'cube', 'orange_cherry', 'bourbon:60ml|lemon:30ml|simple:20ml|egg_white:1개', ['드라이 셰이크: 달걀흰자는 얼음 없이 먼저 흔든 뒤 얼음 넣고 다시 셰이킹'], 'dry'),
+    R('whiskey_sour', '위스키 사워', 'Whiskey Sour', C, 'shake', 'rocks', 'cube', 'orange_cherry', 'bourbon:60ml|lemon:30ml|simple:20ml|egg_white:1개|angostura:2대시', ['드라이 셰이크: 달걀흰자는 얼음 없이 먼저 흔든 뒤 얼음 넣고 다시 셰이킹'], 'dry'),
     R('manhattan', '맨해튼', 'Manhattan', C, 'stir', 'coupe', 'none', 'cherry', 'rye:50ml|sweet_vermouth:20ml|angostura:2대시'),
     R('amaretto_sour', '아마레토 사워', 'Amaretto Sour', C, 'shake', 'rocks', 'cube', 'orange_cherry', 'amaretto:45ml|lemon:30ml|simple:10ml|egg_white:1개', ['드라이 셰이크: 달걀흰자'], 'dry'),
     R('mojito', '모히토', 'Mojito', C, 'build', 'highball', 'crushed', 'mint_sprig', 'white_rum:45ml|lime:25ml|simple/sugar:20ml|mint:8잎|soda:업:top', ['머들: 민트·라임·시럽을 잔에서 먼저 으깸', '탑업: 크러시드 아이스를 채운 뒤 소다로 마무리'], 'muddle'),
@@ -668,7 +670,7 @@ table.cmp tbody th { white-space: nowrap; }
     R('black_russian', '블랙 러시안', 'Black Russian', C, 'build', 'rocks', 'cube', 'none', 'vodka:50ml|coffee_liqueur:20ml'),
     R('godfather', '갓파더', 'Godfather', C, 'build', 'rocks', 'rock', 'none', 'scotch:35ml|amaretto:35ml'),
     R('rusty_nail', '러스티 네일', 'Rusty Nail', C, 'build', 'rocks', 'rock', 'lemon_twist', 'scotch:45ml|drambuie:25ml'),
-    R('long_island', '롱 아일랜드 아이스티', 'Long Island Iced Tea', C, 'build', 'highball', 'cube', 'lemon_wheel', 'vodka:15ml|gin:15ml|white_rum:15ml|tequila:15ml|cointreau:15ml|lemon:25ml|cola:업'),
+    R('long_island', '롱 아일랜드 아이스티', 'Long Island Iced Tea', C, 'shake', 'highball', 'cube', 'lemon_wheel', 'vodka:15ml|gin:15ml|white_rum:15ml|tequila:15ml|cointreau:15ml|lemon:25ml|cola:업:top', ['탑업: 셰이킹 후 잔에 따르고 콜라로 채움', '가볍게 섞기: 탑업 후 바스푼으로 한 번 살짝 저어 줌'], 'topstir'),
     R('tequila_sunrise', '테킬라 선라이즈', 'Tequila Sunrise', C, 'build', 'highball', 'cube', 'orange_cherry', 'tequila:45ml|orange:90ml|grenadine:15ml:sink', ['싱크: 그레나딘을 마지막에 부어 바닥에 가라앉힘']),
     R('painkiller', '페인킬러', 'Painkiller', C, 'shake', 'tiki_mug', 'crushed', 'nutmeg', 'dark_rum:60ml|pineapple:120ml|orange:30ml|coconut_cream:30ml'),
     R('mimosa', '미모사', 'Mimosa', C, 'build', 'flute', 'none', 'none', 'champagne:75ml|orange:75ml'),
@@ -794,10 +796,10 @@ table.cmp tbody th { white-space: nowrap; }
   /* 공정 채점 항목. 필요한 공정을 했는지, 필요 없는 공정을 하지 않았는지를 본다.
    * 둘 다 해당 없으면 항목에서 빠진다.
    * d = { proc:{muddle:q, dry:q, swizzle:q}, rim, rinse, warm, styles:[] } */
-  const PROC_NAMES = { muddle: '머들', dry: '드라이 셰이크', swizzle: '스위즐', rim: '림', rinse: '린스', warm: '잔 데우기' };
+  const PROC_NAMES = { muddle: '머들', dry: '드라이 셰이크', swizzle: '스위즐', topstir: '가볍게 섞기', rim: '림', rinse: '린스', warm: '잔 데우기' };
   function procItems(recipe, d) {
     const P = recipe.proc, items = [], done = d.proc || {};
-    for (const k of ['muddle', 'dry', 'swizzle']) {
+    for (const k of ['muddle', 'dry', 'swizzle', 'topstir']) {
       const need = !!P[k], did = done[k] != null;
       if (need || did) items.push({ key: k, label: PROC_NAMES[k], need, did, credit: need && did ? clamp(done[k], 0, 1) : 0, q: done[k] });
     }
@@ -1991,8 +1993,8 @@ table.cmp tbody th { white-space: nowrap; }
         const left = N - n;
         body = `<div class="pour-head"><span>${fin ? '마무리까지 끝났어요' : '지금 담을 재료를 모두 담았어요'}</span><span class="counter ${left ? '' : 'done'}">${n}/${N}</span></div>`
           + (left ? `<p class="title">남은 ${left}개는 메이킹 후 잔에 따른 다음 마무리 단계에서 넣어요.</p>` : '')
-          + (fin || !extraProcs().length ? '' : `<p class="title">이 칵테일은 메이킹 전에 추가 공정이 있어요.</p>
-            <div class="grid g2">${extraProcs().map((x) => { const q = S.proc[x.id];
+          + (!extraProcs(fin).length ? '' : `<p class="title">${fin ? '마무리 공정이 남아 있어요.' : '이 칵테일은 메이킹 전에 추가 공정이 있어요.'}</p>
+            <div class="grid g2">${extraProcs(fin).map((x) => { const q = S.proc[x.id];
               return `<button class="tile big-choice ${q != null ? 'sel' : ''}" data-act="proc" data-id="${x.id}" type="button" ${q != null ? 'disabled' : ''}>${x.name}<small>${q != null ? `완료 · ${Math.round(q * 100)}%` : x.desc}</small></button>`; }).join('')}</div>`);
         actions = `<div class="actions"><button class="btn-main" data-act="${fin ? 'toGarnish' : 'toMake'}" type="button">${fin ? '가니쉬 고르기' : '메이킹 시작'}</button></div>`;
       }
@@ -2124,12 +2126,12 @@ table.cmp tbody th { white-space: nowrap; }
     if (P.rim) out.push(RIM[P.rim].name);
     if (P.rinse) out.push('압생트 린스');
     if (P.warm) out.push('잔 데우기');
-    ['muddle', 'dry', 'swizzle'].forEach((k) => { if (P[k]) out.push(PR[k].name); });
+    ['muddle', 'dry', 'swizzle', 'topstir'].forEach((k) => { if (P[k]) out.push(PR[k].name); });
     return out;
   }
   /* 이 칵테일에 필요한 공정만 화면에 보여준다 */
   const needsPrep = () => { const P = S.order.proc; return !!(P.rim || P.rinse || P.warm); };
-  const extraProcs = () => D.procs.filter((x) => S.order.proc[x.id]);
+  const extraProcs = (finish = false) => D.procs.filter((x) => S.order.proc[x.id] && !!x.finish === finish);
   function bookList() {
     const q = S.bookQuery.trim().toLowerCase();
     const list = D.recipes.filter((x) => !q || x.name.includes(q) || x.en.toLowerCase().includes(q));
@@ -2168,7 +2170,8 @@ table.cmp tbody th { white-space: nowrap; }
     throw: { name: '쓰로잉', how: '꾹 누르면 틴을 벌리며 높이 던집니다. 초록 구간에서 떼세요. 3번 던집니다.', pad: '꾹 누르기', play: 'gauge', rate: 0.55, times: 3 },
     muddle: { name: '머들', how: '3초 동안 연타해 재료를 으깨세요. 7~10번이 적당하고, 너무 많이 하면 쓴맛이 나요.', pad: '연타!', play: 'mash' },
     dry: { name: '드라이 셰이크', how: '얼음 없이 흔들어 거품을 냅니다. 커서가 초록 구간에 들어올 때 3번 탭하세요.', pad: '여기를 탭', play: 'timing', taps: 3 },
-    swizzle: { name: '스위즐', how: '3초 동안 왼쪽과 오른쪽을 번갈아 탭해 스위즐 스틱을 비비세요.', play: 'swizzle' }
+    swizzle: { name: '스위즐', how: '3초 동안 왼쪽과 오른쪽을 번갈아 탭해 스위즐 스틱을 비비세요.', play: 'swizzle' },
+    topstir: { name: '가볍게 섞기', how: '탄산이 빠지지 않게 바스푼으로 잔 안을 한 번만 살짝 저어 주세요.', pad: '탭', play: 'tap' }
   };
   /* ---------- 메이킹 모션 ----------
    * 미니게임 화면 위쪽에 도구와 용기를 그리고, 조작에 맞춰 움직인다.
@@ -2194,7 +2197,7 @@ table.cmp tbody th { white-space: nowrap; }
     const vessel = vesselSVG(vid, { total: lq.total, color: lq.color, ice, rim: isGlass ? S.rim : null });
     const deep = g.bot - 8;
     let tool = '';
-    if (kind === 'stir' || kind === 'build') tool = `<g class="tool spoon"><line x1="60" y1="-26" x2="60" y2="${deep}" stroke="#cfd3d8" stroke-width="2.6" stroke-linecap="round"/>`
+    if (kind === 'stir' || kind === 'build' || kind === 'topstir') tool = `<g class="tool spoon"><line x1="60" y1="-26" x2="60" y2="${deep}" stroke="#cfd3d8" stroke-width="2.6" stroke-linecap="round"/>`
       + `<path d="M60 -10 q 3 4 0 8 q -3 4 0 8 q 3 4 0 8" fill="none" stroke="#9aa0a6" stroke-width="1.4"/><circle cx="60" cy="-26" r="3.4" fill="#cfd3d8"/></g>`;
     if (kind === 'muddle') tool = `<g class="tool muddler"><rect x="53" y="${g.top - 70}" width="14" height="${Math.min(110, deep - g.top + 60)}" rx="6" fill="#c8a06a" stroke="#8a6a3a" stroke-width="1.2"/>`
       + `<rect x="51" y="${g.top - 70 + Math.min(110, deep - g.top + 60) - 10}" width="18" height="10" rx="3" fill="#2a2a2a"/></g>`;
